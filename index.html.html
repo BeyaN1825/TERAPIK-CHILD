@@ -1,0 +1,3703 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import { initializeApp } from 'firebase/app';
+import {
+  getAuth,
+  signInAnonymously,
+  signInWithCustomToken,
+  onAuthStateChanged
+} from 'firebase/auth';
+import {
+  getFirestore,
+  collection,
+  doc,
+  setDoc,
+  addDoc,
+  updateDoc,
+  deleteDoc,
+  onSnapshot
+} from 'firebase/firestore';
+import {
+  Heart,
+  Sparkles,
+  BookOpen,
+  Gamepad2,
+  Star,
+  Search,
+  Filter,
+  User,
+  CreditCard,
+  ShieldCheck,
+  Settings,
+  Plus,
+  Edit3,
+  Trash2,
+  ExternalLink,
+  Copy,
+  Check,
+  Lock,
+  Unlock,
+  LogOut,
+  Home,
+  HelpCircle,
+  FileText,
+  Mail,
+  AlertCircle,
+  X,
+  Play,
+  Award,
+  Layers,
+  Users,
+  Eye,
+  EyeOff,
+  Smile,
+  Brain,
+  MessageCircle,
+  ChevronRight,
+  Compass,
+  Gift
+} from 'lucide-react';
+
+// ============================================================================
+// CONFIGURACIÓN DE FIREBASE (REGLAS ESTRICTAS DE PERSISTENCIA CENTRALIZADA)
+// ============================================================================
+const firebaseConfig = typeof __firebase_config !== 'undefined'
+  ? JSON.parse(__firebase_config)
+  : {
+      apiKey: "demo-key",
+      authDomain: "terapik-game.firebaseapp.com",
+      projectId: "terapik-game"
+    };
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const appId = typeof __app_id !== 'undefined' ? __app_id : 'terapik-game-prod';
+
+// ============================================================================
+// DATOS INICIALES (18 ÁREAS TERAPÉUTICAS, 5 RANGOS DE EDAD, JUEGOS BASE)
+// ============================================================================
+const INITIAL_AREAS = [
+  { id: 'area-1', name: 'Inteligencia emocional', color: '#FFD6E8', icon: '💖', description: 'Identificación, nombramiento y comprensión de emociones básicas y complejas.' },
+  { id: 'area-2', name: 'Ansiedad y miedos', color: '#E4D4F4', icon: '🦋', description: 'Herramientas lúdicas para afrontar temores, preocupaciones y calma fisiológica.' },
+  { id: 'area-3', name: 'Frustración y tolerancia', color: '#FFF5CC', icon: '🌈', description: 'Manejo de la impaciencia, errores y adaptación cuando las cosas no salen como se espera.' },
+  { id: 'area-4', name: 'Regulación emocional', color: '#D4F1F9', icon: '🌊', description: 'Estrategias de autorregulación, respiración consciente y termómetro emocional.' },
+  { id: 'area-5', name: 'Autoestima y autoconcepto', color: '#FFE5EC', icon: '👑', description: 'Fortalecimiento del valor personal, fortalezas internas y amor propio.' },
+  { id: 'area-6', name: 'Habilidades sociales', color: '#D4F7E6', icon: '🤝', description: 'Empatía, escucha activa, turnos de conversación e integración grupal.' },
+  { id: 'area-7', name: 'Funciones ejecutivas', color: '#E0EAFF', icon: '🧩', description: 'Planificación, flexibilidad cognitiva, memoria de trabajo y control inhibitorio.' },
+  { id: 'area-8', name: 'Atención y concentración', color: '#FFF0D4', icon: '🎯', description: 'Atención sostenida, selectiva y focalización en estímulos relevantes.' },
+  { id: 'area-9', name: 'Memoria y aprendizaje', color: '#E8DFF5', icon: '📚', description: 'Asociación visual, retención secuencial y estrategias cognitivas.' },
+  { id: 'area-10', name: 'Conducta y seguimiento de instrucciones', color: '#FCE1E4', icon: '⭐', description: 'Comprensión de reglas, anticipación de consecuencias y hábitos positivos.' },
+  { id: 'area-11', name: 'Duelo y pérdidas', color: '#E2ECE9', icon: '🕊️', description: 'Acompañamiento simbólico y narrativo ante despedidas y cambios significativos.' },
+  { id: 'area-12', name: 'Separación de los padres y familia', color: '#FDE2E4', icon: '🏡', description: 'Comprensión de dinámicas familiares, seguridad afectiva y expresión de dudas.' },
+  { id: 'area-13', name: 'Resolución de conflictos', color: '#D7E3FC', icon: '⚖️', description: 'Negociación pacífica, búsqueda de alternativas y toma de perspectiva.' },
+  { id: 'area-14', name: 'Habilidades de comunicación', color: '#E2F0CB', icon: '💬', description: 'Asertividad, expresión de necesidades y comunicación no violenta.' },
+  { id: 'area-15', name: 'Autoconocimiento', color: '#F3D5E8', icon: '🪞', description: 'Exploración de gustos, valores, límites personales e identidad.' },
+  { id: 'area-16', name: 'Educación emocional y corporal', color: '#FFDAC1', icon: '🧘‍♀️', description: 'Conexión mente-cuerpo, señales somáticas de las emociones y autocuidado.' },
+  { id: 'area-17', name: 'Adolescencia y cambios', color: '#DEC9E9', icon: '🌙', description: 'Identidad juvenil, presión social, autonomía y cambios emocionales.' },
+  { id: 'area-18', name: 'Relaciones interpersonales', color: '#C7CEEA', icon: '💞', description: 'Límites sanos, amistad, vínculos seguros y prevención de violencia.' }
+];
+
+const INITIAL_AGES = [
+  { id: 'age-1', label: '4 a 6 años', order: 1 },
+  { id: 'age-2', label: '7 a 9 años', order: 2 },
+  { id: 'age-3', label: '10 a 12 años', order: 3 },
+  { id: 'age-4', label: '13 a 15 años', order: 4 },
+  { id: 'age-5', label: '16 a 18 años', order: 5 }
+];
+
+const COVER_PRESETS = [
+  { id: 'pastel-clouds', label: 'Nubes de Emociones', bg: 'from-pink-200 via-purple-100 to-sky-200', emoji: '☁️💖' },
+  { id: 'magic-castle', label: 'Casita de Vínculos', bg: 'from-purple-200 via-pink-100 to-amber-100', emoji: '🏰🧸' },
+  { id: 'brain-blocks', label: 'Torres Mentales', bg: 'from-sky-200 via-teal-100 to-emerald-100', emoji: '🧩🧠' },
+  { id: 'star-mirror', label: 'Espejo de Estrellas', bg: 'from-amber-100 via-pink-100 to-purple-200', emoji: '🪞✨' },
+  { id: 'calm-ocean', label: 'Respiración Marina', bg: 'from-cyan-100 via-sky-200 to-indigo-100', emoji: '🫧🐬' },
+  { id: 'forest-story', label: 'Bosque Narrativo', bg: 'from-emerald-100 via-lime-100 to-amber-100', emoji: '🌿📖' }
+];
+
+const INITIAL_GAMES = [
+  {
+    id: 'game-1',
+    title: 'El Termómetro de las Nubes Kawaii',
+    areaId: 'area-1',
+    ages: ['4 a 6 años', '7 a 9 años'],
+    motive: 'Dificultad para expresar emociones',
+    skills: 'Vocabulario emocional, empatía, reconocimiento facial',
+    objective: 'Identificar la intensidad de alegría, tristeza, enojo, miedo y calma asociándolas a situaciones cotidianas.',
+    description: 'Acompaña a Osito Terapik a clasificar nubes emocionales en su consultorio mágico y descubre qué necesita cada personaje.',
+    instructions: 'Pide al paciente que elija una nube que represente cómo se sintió esta semana y exploren juntos qué pensamiento acompañó esa emoción.',
+    coverPreset: 'pastel-clouds',
+    coverUrl: '',
+    externalUrl: 'https://terapikgame.com/play/termometro-nubes',
+    isNew: true,
+    isActive: true,
+    isInteractiveDemo: true
+  },
+  {
+    id: 'game-2',
+    title: 'La Casita de los Vínculos y la Familia',
+    areaId: 'area-12',
+    ages: ['4 a 6 años', '7 a 9 años', '10 a 12 años'],
+    motive: 'Separación de padres / Cambios familiares',
+    skills: 'Expresión simbólica, seguridad afectiva, comunicación',
+    objective: 'Facilitar la proyección de dinámicas familiares en un entorno seguro y libre de juicio.',
+    description: 'Decora las habitaciones de la casita de muñecas virtual, ubica a los integrantes de la familia y crea diálogos terapéuticos.',
+    instructions: 'Invita al niño o niña a colocar a cada miembro en un espacio de la casa y preguntar: "¿Qué diría este personaje hoy?"',
+    coverPreset: 'magic-castle',
+    coverUrl: '',
+    externalUrl: 'https://terapikgame.com/play/casita-vinculos',
+    isNew: true,
+    isActive: true,
+    isInteractiveDemo: true
+  },
+  {
+    id: 'game-3',
+    title: 'Torres de Atención y Control Mental',
+    areaId: 'area-7',
+    ages: ['7 a 9 años', '10 a 12 años', '13 a 15 años'],
+    motive: 'TDAH / Impulsividad / Planificación',
+    skills: 'Control inhibitorio, memoria de trabajo, flexibilidad',
+    objective: 'Entrenar la pausa antes de actuar mediante secuencias lógicas con bloques pastel.',
+    description: 'Construye patrones siguiendo reglas cambiantes donde deberás detenerte cuando aparezca la estrella dorada.',
+    instructions: 'Observa la tolerancia al cambio de regla y refuerza verbalmente el uso de autoinstrucciones ("paro, miro y elijo").',
+    coverPreset: 'brain-blocks',
+    coverUrl: '',
+    externalUrl: 'https://terapikgame.com/play/torres-atencion',
+    isNew: false,
+    isActive: true,
+    isInteractiveDemo: true
+  },
+  {
+    id: 'game-4',
+    title: 'El Espejo de Mis Súper Poderes',
+    areaId: 'area-5',
+    ages: ['7 a 9 años', '10 a 12 años', '13 a 15 años', '16 a 18 años'],
+    motive: 'Baja autoestima / Inseguridad escolar',
+    skills: 'Autoconcepto positivo, reconocimiento de logros, autocompasión',
+    objective: 'Construir un inventario visual de fortalezas personales y mensajes de apoyo interno.',
+    description: 'Personaliza tu avatar y colecciona gemas de cualidades positivas que te acompañarán en momentos difíciles.',
+    instructions: 'Al finalizar cada nivel, solicita al paciente un ejemplo real de su vida donde haya usado esa fortaleza.',
+    coverPreset: 'star-mirror',
+    coverUrl: '',
+    externalUrl: 'https://terapikgame.com/play/espejo-poderes',
+    isNew: true,
+    isActive: true,
+    isInteractiveDemo: true
+  },
+  {
+    id: 'game-5',
+    title: 'Burbujas de Calma y Respiración',
+    areaId: 'area-2',
+    ages: ['4 a 6 años', '7 a 9 años', '10 a 12 años'],
+    motive: 'Ansiedad infantil / Miedos nocturnos',
+    skills: 'Respiración diafragmática, mindfulness, calma somática',
+    objective: 'Regular la activación fisiológica mediante inhalaciones y exhalaciones guiadas.',
+    description: 'Infla burbujas gigantes de colores pastel siguiendo el ritmo suave de la varita mágica.',
+    instructions: 'Practica 3 ciclos junto con el paciente al inicio o cierre de sesión para anclar la sensación de tranquilidad.',
+    coverPreset: 'calm-ocean',
+    coverUrl: '',
+    externalUrl: 'https://terapikgame.com/play/burbujas-calma',
+    isNew: false,
+    isActive: true,
+    isInteractiveDemo: true
+  },
+  {
+    id: 'game-6',
+    title: 'Cuentos del Bosque de las Despedidas',
+    areaId: 'area-11',
+    ages: ['4 a 6 años', '7 a 9 años', '10 a 12 años'],
+    motive: 'Duelo / Pérdida de mascota o ser querido',
+    skills: 'Narrativa terapéutica, simbolización, validación del duelo',
+    objective: 'Brindar metáforas suaves para procesar recuerdos, tristeza y continuidad del vínculo afectivo.',
+    description: 'Un libro interactivo ilustrado donde cada página permite guardar recuerdos preciados en un cofre de estrellas.',
+    instructions: 'Acompaña la lectura respetando los silencios y permitiendo que el paciente elija qué desea guardar en el cofre.',
+    coverPreset: 'forest-story',
+    coverUrl: '',
+    externalUrl: 'https://terapikgame.com/play/bosque-despedidas',
+    isNew: false,
+    isActive: true,
+    isInteractiveDemo: true
+  },
+  {
+    id: 'game-7',
+    title: 'Laberinto de Decisiones Adolescentes',
+    areaId: 'area-17',
+    ages: ['13 a 15 años', '16 a 18 años'],
+    motive: 'Presión de pares / Límites / Identidad',
+    skills: 'Asertividad, pensamiento crítico, toma de decisiones',
+    objective: 'Explorar escenarios sociales reales de la adolescencia evaluando consecuencias y valores personales.',
+    description: 'Novela visual interactiva donde cada respuesta transforma el diálogo y fortalece la comunicación asertiva.',
+    instructions: 'Analicen juntos las opciones descartadas y qué emociones genera decir "no" frente a un grupo.',
+    coverPreset: 'star-mirror',
+    coverUrl: '',
+    externalUrl: 'https://terapikgame.com/play/laberinto-adolescente',
+    isNew: true,
+    isActive: true,
+    isInteractiveDemo: true
+  },
+  {
+    id: 'game-8',
+    title: 'Detective de Pistas Cognitivas',
+    areaId: 'area-8',
+    ages: ['7 a 9 años', '10 a 12 años'],
+    motive: 'Distracción / Dificultades escolares',
+    skills: 'Atención selectiva, discriminación visual, memoria secuencial',
+    objective: 'Fortalecer la concentración sostenida mediante retos visuales progresivos y refuerzo positivo.',
+    description: 'Encuentra los objetos escondidos en el consultorio mágico antes de que se acabe la arena del reloj pastel.',
+    instructions: 'Puedes ajustar el ritmo pausando el juego para preguntar qué estrategia de búsqueda está utilizando.',
+    coverPreset: 'brain-blocks',
+    coverUrl: '',
+    externalUrl: 'https://terapikgame.com/play/detective-cognitivo',
+    isNew: false,
+    isActive: true,
+    isInteractiveDemo: true
+  }
+];
+
+const INITIAL_SUBSCRIBERS = [
+  {
+    id: 'sub-demo-1',
+    name: 'Psic. Sofía Mendoza',
+    email: 'sofia.psic@terapik.com',
+    specialty: 'Psicología Clínica Infantil',
+    license: 'CED-8492014',
+    status: 'active',
+    planPrice: 399,
+    currency: 'MXN',
+    nextBilling: '2027-01-14',
+    joinedAt: '2026-10-14',
+    lastPaymentStatus: 'Pagado (Stripe #ch_9821)'
+  },
+  {
+    id: 'sub-demo-2',
+    name: 'Psic. Valeria Castillo',
+    email: 'valeria.terapia@gmail.com',
+    specialty: 'Terapia de Juego y Adolescencia',
+    license: 'CED-9102341',
+    status: 'active',
+    planPrice: 399,
+    currency: 'MXN',
+    nextBilling: '2027-01-20',
+    joinedAt: '2026-11-20',
+    lastPaymentStatus: 'Pagado (Stripe #ch_9914)'
+  },
+  {
+    id: 'sub-demo-3',
+    name: 'Psic. Mariana Ríos',
+    email: 'mariana.rios@consultorio.mx',
+    specialty: 'Neuropsicología Infantil',
+    license: 'CED-7731290',
+    status: 'expired',
+    planPrice: 399,
+    currency: 'MXN',
+    nextBilling: '2026-12-01',
+    joinedAt: '2026-08-01',
+    lastPaymentStatus: 'Renovación pendiente'
+  }
+];
+
+// ============================================================================
+// COMPONENTE: CONSULTORIO INFANTIL VIRTUAL SVG INTERACTIVO (PANORÁMICO KAWAII)
+// ============================================================================
+const VirtualOfficeSVG = ({ onSelectObject }) => {
+  const [hoveredItem, setHoveredItem] = useState(null);
+
+  const interactiveZones = [
+    {
+      id: 'shelf',
+      title: 'Estantería de Juguetes',
+      subtitle: 'Explorar las 18 Áreas Terapéuticas',
+      action: { type: 'areas' },
+      badgeX: 145,
+      badgeY: 165
+    },
+    {
+      id: 'emotionBox',
+      title: 'Caja de Emociones',
+      subtitle: 'Inteligencia y Regulación Emocional',
+      action: { type: 'filter', areaId: 'area-1' },
+      badgeX: 145,
+      badgeY: 455
+    },
+    {
+      id: 'dollhouse',
+      title: 'Casita de Muñecas',
+      subtitle: 'Familia, Vínculos y Habilidades Sociales',
+      action: { type: 'filter', areaId: 'area-12' },
+      badgeX: 335,
+      badgeY: 415
+    },
+    {
+      id: 'board',
+      title: 'Pizarra Terapéutica',
+      subtitle: 'Cognitivo, Atención y Aprendizaje',
+      action: { type: 'filter', areaId: 'area-8' },
+      badgeX: 500,
+      badgeY: 175
+    },
+    {
+      id: 'computer',
+      title: 'Computadora del Consultorio',
+      subtitle: 'Abrir Biblioteca Completa de Juegos',
+      action: { type: 'library' },
+      badgeX: 745,
+      badgeY: 315
+    },
+    {
+      id: 'blocks',
+      title: 'Bloques de Construcción',
+      subtitle: 'Funciones Ejecutivas y Planificación',
+      action: { type: 'filter', areaId: 'area-7' },
+      badgeX: 525,
+      badgeY: 495
+    },
+    {
+      id: 'sofa',
+      title: 'Sofá Infantil Pastel',
+      subtitle: 'Autoestima, Autoconcepto y Bienestar',
+      action: { type: 'filter', areaId: 'area-5' },
+      badgeX: 935,
+      badgeY: 380
+    },
+    {
+      id: 'readingCorner',
+      title: 'Rincón de Lectura',
+      subtitle: 'Cuentos, Duelo y Comunicación',
+      action: { type: 'filter', areaId: 'area-11' },
+      badgeX: 1110,
+      badgeY: 225
+    },
+    {
+      id: 'briefcase',
+      title: 'Maletín Terapéutico',
+      subtitle: 'Recursos Clínicos y Tutorial de Uso',
+      action: { type: 'resources' },
+      badgeX: 1095,
+      badgeY: 465
+    }
+  ];
+
+  const activeZone = interactiveZones.find((z) => z.id === hoveredItem);
+
+  return (
+    <div className="relative w-full rounded-[2rem] overflow-hidden shadow-2xl border-4 border-pink-200/80 bg-[#FFFDF9] select-none">
+      {/* Encabezado flotante informativo */}
+      <div className="bg-gradient-to-r from-[#FFD6E8] via-[#E4D4F4] to-[#D4F1F9] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 border-b-2 border-white/70">
+        <div className="flex items-center gap-2 text-purple-900 font-bold text-xs sm:text-sm">
+          <Sparkles className="w-4 h-4 text-pink-600 animate-pulse" />
+          <span>Toca o pasa el cursor sobre cualquier juguete u objeto del consultorio para abrir su sección</span>
+        </div>
+        <div className="flex items-center gap-1.5 text-xs font-semibold text-purple-800 bg-white/70 px-3 py-1 rounded-full">
+          <span>🧸 9 Zonas Interactivas</span>
+        </div>
+      </div>
+
+      {/* Ilustración SVG Panorámica del Consultorio Infantil */}
+      <div className="relative w-full aspect-[16/8.2] min-h-[320px]">
+        <svg
+          viewBox="0 0 1200 600"
+          className="w-full h-full object-cover"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <defs>
+            {/* Gradientes Pastel Suaves */}
+            <linearGradient id="wallGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#FFF6FA" />
+              <stop offset="65%" stopColor="#F9F1FF" />
+              <stop offset="100%" stopColor="#F3E8FF" />
+            </linearGradient>
+            <linearGradient id="floorGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#FDECD2" />
+              <stop offset="100%" stopColor="#F7D9B4" />
+            </linearGradient>
+            <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#BDE8F9" />
+              <stop offset="100%" stopColor="#E6F7FF" />
+            </linearGradient>
+            <filter id="glowEffect" x="-20%" y="-20%" width="140%" height="140%">
+              <feDropShadow dx="0" dy="0" stdDeviation="8" floodColor="#FF69B4" floodOpacity="0.65" />
+            </filter>
+            <filter id="softShadow" x="-10%" y="-10%" width="120%" height="120%">
+              <feDropShadow dx="0" dy="5" stdDeviation="5" floodColor="#8B5CF6" floodOpacity="0.14" />
+            </filter>
+          </defs>
+
+          {/* PARED Y ZÓCALO */}
+          <rect x="0" y="0" width="1200" height="430" fill="url(#wallGrad)" />
+          {/* Papel tapiz sutil con estrellitas */}
+          <g fill="#E9D5FF" opacity="0.55">
+            <circle cx="80" cy="60" r="3" />
+            <circle cx="260" cy="45" r="4" />
+            <circle cx="420" cy="75" r="3" />
+            <circle cx="780" cy="50" r="4" />
+            <circle cx="960" cy="70" r="3" />
+            <circle cx="1140" cy="45" r="4" />
+            <path d="M350 40 L353 47 L360 47 L354 51 L356 58 L350 54 L344 58 L346 51 L340 47 L347 47 Z" />
+            <path d="M850 55 L853 62 L860 62 L854 66 L856 73 L850 69 L844 73 L846 66 L840 62 L847 62 Z" />
+          </g>
+          {/* Moldura de pared */}
+          <rect x="0" y="418" width="1200" height="14" fill="#FFFFFF" />
+
+          {/* PISO DE MADERA PASTEL */}
+          <rect x="0" y="432" width="1200" height="168" fill="url(#floorGrad)" />
+          <line x1="0" y1="475" x2="1200" y2="475" stroke="#EBC69B" strokeWidth="2" />
+          <line x1="0" y1="525" x2="1200" y2="525" stroke="#EBC69B" strokeWidth="2" />
+          <line x1="0" y1="572" x2="1200" y2="572" stroke="#EBC69B" strokeWidth="2" />
+
+          {/* ALFOMBRA INFANTIL REDONDA PASTEL */}
+          <g filter="url(#softShadow)">
+            <ellipse cx="600" cy="515" rx="340" ry="68" fill="#FFD6E8" stroke="#FFFFFF" strokeWidth="6" />
+            <ellipse cx="600" cy="515" rx="295" ry="52" fill="#FFFDF9" stroke="#E4D4F4" strokeWidth="3" strokeDasharray="10 8" />
+            {/* Corazón decorativo en la alfombra */}
+            <path
+              d="M600 532 C580 516 575 502 588 496 C595 493 600 499 600 499 C600 499 605 493 612 496 C625 502 620 516 600 532 Z"
+              fill="#FFB3D9"
+            />
+          </g>
+
+          {/* LETRERO INTEGRADO "TERAPIK GAME" EN LA PARED */}
+          <g filter="url(#softShadow)" transform="translate(415, 22)">
+            <rect x="0" y="0" width="370" height="58" rx="29" fill="#FFFFFF" stroke="#FFB6D9" strokeWidth="4" />
+            <rect x="8" y="7" width="354" height="44" rx="22" fill="#FFF0F7" />
+            <text
+              x="185"
+              y="36"
+              textAnchor="middle"
+              fill="#7E22CE"
+              fontSize="24"
+              fontWeight="900"
+              letterSpacing="2"
+              fontFamily="Quicksand, Nunito, sans-serif"
+            >
+              🧸 TERAPIK GAME ✨
+            </text>
+          </g>
+
+          {/* VENTANA CON PAISAJE PASTEL Y NUBES */}
+          <g transform="translate(835, 85)" filter="url(#softShadow)">
+            <rect x="0" y="0" width="180" height="175" rx="24" fill="#FFFFFF" stroke="#D4F1F9" strokeWidth="6" />
+            <rect x="12" y="12" width="156" height="151" rx="16" fill="url(#skyGrad)" />
+            {/* Sol pastel */}
+            <circle cx="132" cy="44" r="20" fill="#FFF5CC" />
+            {/* Colinas menta y lavanda */}
+            <path d="M12 135 Q55 100 105 135 T168 130 L168 163 L12 163 Z" fill="#D4F7E6" />
+            <path d="M12 148 Q85 118 168 148 L168 163 L12 163 Z" fill="#B5EAD7" />
+            {/* Nubes */}
+            <g fill="#FFFFFF" opacity="0.9">
+              <circle cx="48" cy="48" r="14" />
+              <circle cx="64" cy="45" r="17" />
+              <circle cx="80" cy="49" r="13" />
+            </g>
+            {/* Cruz de la ventana */}
+            <rect x="86" y="12" width="8" height="151" fill="#FFFFFF" />
+            <rect x="12" y="84" width="156" height="8" fill="#FFFFFF" />
+            {/* Cortinas rosa pastel */}
+            <path d="M-8 0 Q20 75 -4 178 L18 178 Q32 80 16 0 Z" fill="#FFD6E8" />
+            <path d="M188 0 Q160 75 184 178 L162 178 Q148 80 164 0 Z" fill="#FFD6E8" />
+          </g>
+
+          {/* CUADROS DECORATIVOS EN LA PARED */}
+          <g transform="translate(275, 115)" filter="url(#softShadow)">
+            <rect x="0" y="0" width="75" height="85" rx="14" fill="#FFFFFF" stroke="#E4D4F4" strokeWidth="4" />
+            <rect x="9" y="9" width="57" height="67" rx="8" fill="#FFF5CC" />
+            <text x="37" y="50" textAnchor="middle" fontSize="28">🌈</text>
+          </g>
+          <g transform="translate(285, 215)" filter="url(#softShadow)">
+            <rect x="0" y="0" width="65" height="65" rx="32" fill="#FFFFFF" stroke="#FFD6E8" strokeWidth="4" />
+            <text x="32" y="42" textAnchor="middle" fontSize="24">💖</text>
+          </g>
+
+          {/* PLANTA DECORATIVA IZQUIERDA */}
+          <g transform="translate(222, 340)">
+            <path d="M12 55 L42 55 L36 92 L18 92 Z" fill="#FFD6E8" stroke="#F472B6" strokeWidth="2" />
+            <ellipse cx="27" cy="36" rx="10" ry="22" fill="#A7F3D0" transform="rotate(-18 27 36)" />
+            <ellipse cx="27" cy="34" rx="10" ry="24" fill="#6EE7B7" transform="rotate(15 27 34)" />
+            <ellipse cx="27" cy="30" rx="8" ry="22" fill="#34D399" />
+          </g>
+
+          {/* ==============================================================
+              1. ESTANTERÍA DE JUGUETES (CLICABLE -> 18 ÁREAS TERAPÉUTICAS)
+             ============================================================== */}
+          <g
+            onClick={() => onSelectObject({ type: 'areas' })}
+            onMouseEnter={() => setHoveredItem('shelf')}
+            onMouseLeave={() => setHoveredItem(null)}
+            style={{
+              cursor: 'pointer',
+              filter: hoveredItem === 'shelf' ? 'url(#glowEffect)' : 'url(#softShadow)',
+              transform: hoveredItem === 'shelf' ? 'translateY(-4px)' : 'none',
+              transition: 'all 0.25s ease'
+            }}
+          >
+            <rect x="45" y="105" width="165" height="315" rx="20" fill="#FFFFFF" stroke="#D8B4FE" strokeWidth="5" />
+            {/* Repisas */}
+            <rect x="55" y="180" width="145" height="10" rx="5" fill="#E4D4F4" />
+            <rect x="55" y="260" width="145" height="10" rx="5" fill="#E4D4F4" />
+            <rect x="55" y="340" width="145" height="10" rx="5" fill="#E4D4F4" />
+            {/* Peluches y juguetes en repisas */}
+            <text x="88" y="166" fontSize="36">🧸</text>
+            <text x="142" y="166" fontSize="34">🦄</text>
+            <text x="85" y="246" fontSize="34">🐰</text>
+            <text x="140" y="246" fontSize="34">🎨</text>
+            <text x="86" y="326" fontSize="34">🚂</text>
+            <text x="142" y="326" fontSize="34">🎲</text>
+            <text x="90" y="400" fontSize="32">🧩</text>
+            <text x="142" y="400" fontSize="32">⭐</text>
+          </g>
+
+          {/* ==============================================================
+              2. CAJA DE EMOCIONES (CLICABLE -> INTELIGENCIA EMOCIONAL)
+             ============================================================== */}
+          <g
+            onClick={() => onSelectObject({ type: 'filter', areaId: 'area-1' })}
+            onMouseEnter={() => setHoveredItem('emotionBox')}
+            onMouseLeave={() => setHoveredItem(null)}
+            style={{
+              cursor: 'pointer',
+              filter: hoveredItem === 'emotionBox' ? 'url(#glowEffect)' : 'url(#softShadow)',
+              transform: hoveredItem === 'emotionBox' ? 'translateY(-5px) scale(1.03)' : 'none',
+              transformOrigin: '130px 470px',
+              transition: 'all 0.25s ease'
+            }}
+          >
+            <rect x="65" y="438" width="130" height="72" rx="16" fill="#FFD6E8" stroke="#F472B6" strokeWidth="4" />
+            <rect x="58" y="426" width="144" height="20" rx="10" fill="#FFF0F7" stroke="#F472B6" strokeWidth="3" />
+            <text x="130" y="478" textAnchor="middle" fontSize="22">😊😢😡😱</text>
+            <text x="130" y="500" textAnchor="middle" fill="#9D174D" fontSize="11" fontWeight="800">
+              EMOCIONES
+            </text>
+          </g>
+
+          {/* ==============================================================
+              3. CASITA DE MUÑECAS (CLICABLE -> FAMILIA Y VÍNCULOS)
+             ============================================================== */}
+          <g
+            onClick={() => onSelectObject({ type: 'filter', areaId: 'area-12' })}
+            onMouseEnter={() => setHoveredItem('dollhouse')}
+            onMouseLeave={() => setHoveredItem(null)}
+            style={{
+              cursor: 'pointer',
+              filter: hoveredItem === 'dollhouse' ? 'url(#glowEffect)' : 'url(#softShadow)',
+              transform: hoveredItem === 'dollhouse' ? 'translateY(-5px)' : 'none',
+              transition: 'all 0.25s ease'
+            }}
+          >
+            {/* Techo rosa */}
+            <polygon points="245,355 335,285 425,355" fill="#FF9ECE" stroke="#FFFFFF" strokeWidth="4" />
+            <circle cx="335" cy="325" r="14" fill="#FFF5CC" stroke="#FFFFFF" strokeWidth="2" />
+            {/* Cuerpo de la casita */}
+            <rect x="260" y="355" width="150" height="135" rx="10" fill="#FFFDF9" stroke="#F9A8D4" strokeWidth="4" />
+            {/* Habitaciones interiores */}
+            <rect x="272" y="366" width="58" height="52" rx="6" fill="#E4D4F4" />
+            <rect x="340" y="366" width="58" height="52" rx="6" fill="#D4F1F9" />
+            <rect x="272" y="426" width="58" height="52" rx="6" fill="#FFF5CC" />
+            <rect x="340" y="426" width="58" height="52" rx="6" fill="#D4F7E6" />
+            <text x="301" y="400" textAnchor="middle" fontSize="22">🛏️</text>
+            <text x="369" y="400" textAnchor="middle" fontSize="22">🧸</text>
+            <text x="301" y="460" textAnchor="middle" fontSize="22">🛋️</text>
+            <text x="369" y="460" textAnchor="middle" fontSize="22">👨‍👩‍👧</text>
+          </g>
+
+          {/* ==============================================================
+              4. PIZARRA TERAPÉUTICA (CLICABLE -> COGNITIVO Y ATENCIÓN)
+             ============================================================== */}
+          <g
+            onClick={() => onSelectObject({ type: 'filter', areaId: 'area-8' })}
+            onMouseEnter={() => setHoveredItem('board')}
+            onMouseLeave={() => setHoveredItem(null)}
+            style={{
+              cursor: 'pointer',
+              filter: hoveredItem === 'board' ? 'url(#glowEffect)' : 'url(#softShadow)',
+              transform: hoveredItem === 'board' ? 'scale(1.02)' : 'none',
+              transformOrigin: '495px 190px',
+              transition: 'all 0.25s ease'
+            }}
+          >
+            <rect x="385" y="102" width="220" height="152" rx="20" fill="#FFFFFF" stroke="#A5F3FC" strokeWidth="6" />
+            <rect x="398" y="114" width="194" height="128" rx="14" fill="#ECFEFF" />
+            <text x="495" y="146" textAnchor="middle" fill="#0E7490" fontSize="14" fontWeight="800">
+              🧠 MENTE Y ATENCIÓN
+            </text>
+            <text x="495" y="185" textAnchor="middle" fontSize="30">🎯 🧩 💡</text>
+            <path d="M430 212 Q495 230 560 212" stroke="#F472B6" strokeWidth="4" fill="none" strokeLinecap="round" />
+          </g>
+
+          {/* ==============================================================
+              MUÑECA ILUSTRADA PSICÓLOGA INFANTIL KAWAII (EN EL CENTRO)
+             ============================================================== */}
+          <g transform="translate(595, 215)" filter="url(#softShadow)">
+            {/* Cabello largo castaño suave / lavanda */}
+            <path d="M-42 40 Q-55 110 -35 160 L35 160 Q55 110 42 40 Z" fill="#6D4C41" />
+            {/* Vestido pastel lila y blanco */}
+            <path d="M-32 105 L32 105 L46 198 L-46 198 Z" fill="#E4D4F4" stroke="#FFFFFF" strokeWidth="3" />
+            <path d="M-18 105 L18 105 L24 145 L-24 145 Z" fill="#FFFFFF" />
+            {/* Corazón en su bata/vestido */}
+            <text x="0" y="132" textAnchor="middle" fontSize="16">💖</text>
+            {/* Brazos saludando */}
+            <path d="M-32 115 Q-62 95 -52 72" stroke="#FDE2E4" strokeWidth="14" strokeLinecap="round" fill="none" />
+            <path d="M32 115 Q54 140 44 162" stroke="#FDE2E4" strokeWidth="14" strokeLinecap="round" fill="none" />
+            {/* Cabeza kawaii */}
+            <circle cx="0" cy="58" r="42" fill="#FDE2E4" />
+            {/* Flequillo */}
+            <path d="M-42 52 Q-20 18 0 36 Q20 18 42 52 Q25 32 0 38 Q-25 32 -42 52 Z" fill="#6D4C41" />
+            {/* Moñito rosa */}
+            <circle cx="28" cy="24" r="10" fill="#FF85C0" />
+            <circle cx="38" cy="30" r="9" fill="#FF85C0" />
+            {/* Ojos kawaii brillantes */}
+            <circle cx="-15" cy="60" r="5.5" fill="#3B0764" />
+            <circle cx="15" cy="60" r="5.5" fill="#3B0764" />
+            <circle cx="-13" cy="58" r="2" fill="#FFFFFF" />
+            <circle cx="17" cy="58" r="2" fill="#FFFFFF" />
+            {/* Mejillas sonrojadas */}
+            <ellipse cx="-24" cy="70" rx="7" ry="4" fill="#FDA4AF" opacity="0.7" />
+            <ellipse cx="24" cy="70" rx="7" ry="4" fill="#FDA4AF" opacity="0.7" />
+            {/* Sonrisa tierna */}
+            <path d="M-8 74 Q0 82 8 74" stroke="#9D174D" strokeWidth="3" fill="none" strokeLinecap="round" />
+            {/* Cartelito de saludo */}
+            <rect x="-56" y="-12" width="112" height="24" rx="12" fill="#FFFFFF" stroke="#FFB6D9" strokeWidth="2" />
+            <text x="0" y="4" textAnchor="middle" fill="#9D174D" fontSize="11" fontWeight="800">
+              ¡Hola Colega! 🧸
+            </text>
+          </g>
+
+          {/* ==============================================================
+              5. ESCRITORIO Y COMPUTADORA (CLICABLE -> BIBLIOTECA COMPLETA)
+             ============================================================== */}
+          <g
+            onClick={() => onSelectObject({ type: 'library' })}
+            onMouseEnter={() => setHoveredItem('computer')}
+            onMouseLeave={() => setHoveredItem(null)}
+            style={{
+              cursor: 'pointer',
+              filter: hoveredItem === 'computer' ? 'url(#glowEffect)' : 'url(#softShadow)',
+              transform: hoveredItem === 'computer' ? 'translateY(-4px)' : 'none',
+              transition: 'all 0.25s ease'
+            }}
+          >
+            {/* Escritorio blanco y madera pastel */}
+            <rect x="665" y="348" width="175" height="16" rx="8" fill="#FFFFFF" stroke="#E4D4F4" strokeWidth="3" />
+            <rect x="680" y="364" width="16" height="82" rx="6" fill="#F3E8FF" />
+            <rect x="810" y="364" width="16" height="82" rx="6" fill="#F3E8FF" />
+            {/* Monitor Kawaii con orejitas */}
+            <circle cx="718" cy="272" r="11" fill="#FFB6D9" />
+            <circle cx="786" cy="272" r="11" fill="#FFB6D9" />
+            <rect x="702" y="274" width="100" height="64" rx="14" fill="#FF9ECE" stroke="#FFFFFF" strokeWidth="3" />
+            <rect x="710" y="282" width="84" height="48" rx="9" fill="#E0F2FE" />
+            <text x="752" y="311" textAnchor="middle" fontSize="22">🎮✨</text>
+            {/* Base monitor */}
+            <rect x="742" y="338" width="20" height="10" fill="#F472B6" />
+            {/* Portalápices */}
+            <rect x="808" y="324" width="18" height="24" rx="5" fill="#FFF5CC" stroke="#FBBF24" strokeWidth="2" />
+            <line x1="813" y1="324" x2="810" y2="310" stroke="#EC4899" strokeWidth="3" />
+            <line x1="820" y1="324" x2="823" y2="311" stroke="#8B5CF6" strokeWidth="3" />
+          </g>
+
+          {/* ==============================================================
+              6. BLOQUES DE CONSTRUCCIÓN EN ALFOMBRA (CLICABLE -> FUNC. EJECUTIVAS)
+             ============================================================== */}
+          <g
+            onClick={() => onSelectObject({ type: 'filter', areaId: 'area-7' })}
+            onMouseEnter={() => setHoveredItem('blocks')}
+            onMouseLeave={() => setHoveredItem(null)}
+            style={{
+              cursor: 'pointer',
+              filter: hoveredItem === 'blocks' ? 'url(#glowEffect)' : 'url(#softShadow)',
+              transform: hoveredItem === 'blocks' ? 'translateY(-5px) scale(1.04)' : 'none',
+              transformOrigin: '520px 510px',
+              transition: 'all 0.25s ease'
+            }}
+          >
+            <rect x="468" y="492" width="38" height="38" rx="8" fill="#D4F1F9" stroke="#38BDF8" strokeWidth="3" />
+            <text x="487" y="517" textAnchor="middle" fill="#0369A1" fontWeight="900" fontSize="16">A</text>
+            <rect x="512" y="492" width="38" height="38" rx="8" fill="#FFD6E8" stroke="#F472B6" strokeWidth="3" />
+            <text x="531" y="517" textAnchor="middle" fill="#BE185D" fontWeight="900" fontSize="16">B</text>
+            <polygon points="490,488 510,455 530,488" fill="#FFF5CC" stroke="#F59E0B" strokeWidth="3" />
+          </g>
+
+          {/* ==============================================================
+              7. SOFÁ INFANTIL PASTEL (CLICABLE -> AUTOESTIMA Y BIENESTAR)
+             ============================================================== */}
+          <g
+            onClick={() => onSelectObject({ type: 'filter', areaId: 'area-5' })}
+            onMouseEnter={() => setHoveredItem('sofa')}
+            onMouseLeave={() => setHoveredItem(null)}
+            style={{
+              cursor: 'pointer',
+              filter: hoveredItem === 'sofa' ? 'url(#glowEffect)' : 'url(#softShadow)',
+              transform: hoveredItem === 'sofa' ? 'translateY(-4px)' : 'none',
+              transition: 'all 0.25s ease'
+            }}
+          >
+            {/* Respaldo */}
+            <rect x="855" y="340" width="175" height="65" rx="28" fill="#FFD6E8" stroke="#F9A8D4" strokeWidth="4" />
+            {/* Asiento */}
+            <rect x="845" y="385" width="195" height="48" rx="20" fill="#FFB6D9" stroke="#F472B6" strokeWidth="4" />
+            {/* Descansabrazos */}
+            <rect x="838" y="370" width="26" height="65" rx="13" fill="#FF9ECE" stroke="#F472B6" strokeWidth="3" />
+            <rect x="1020" y="370" width="26" height="65" rx="13" fill="#FF9ECE" stroke="#F472B6" strokeWidth="3" />
+            {/* Cojines kawaii */}
+            <circle cx="905" cy="376" r="18" fill="#FFF5CC" stroke="#FDE047" strokeWidth="2" />
+            <text x="905" y="382" textAnchor="middle" fontSize="16">⭐</text>
+            <circle cx="980" cy="376" r="18" fill="#E4D4F4" stroke="#C084FC" strokeWidth="2" />
+            <text x="980" y="382" textAnchor="middle" fontSize="16">💖</text>
+          </g>
+
+          {/* ==============================================================
+              8. RINCÓN DE LECTURA (CLICABLE -> NARRATIVA, DUELO Y COMUNICACIÓN)
+             ============================================================== */}
+          <g
+            onClick={() => onSelectObject({ type: 'filter', areaId: 'area-11' })}
+            onMouseEnter={() => setHoveredItem('readingCorner')}
+            onMouseLeave={() => setHoveredItem(null)}
+            style={{
+              cursor: 'pointer',
+              filter: hoveredItem === 'readingCorner' ? 'url(#glowEffect)' : 'url(#softShadow)',
+              transform: hoveredItem === 'readingCorner' ? 'translateY(-4px)' : 'none',
+              transition: 'all 0.25s ease'
+            }}
+          >
+            {/* Repisas flotantes con cuentos */}
+            <rect x="1055" y="130" width="115" height="12" rx="6" fill="#D8B4FE" />
+            <rect x="1065" y="92" width="16" height="38" rx="4" fill="#FF9ECE" />
+            <rect x="1084" y="88" width="18" height="42" rx="4" fill="#93C5FD" />
+            <rect x="1105" y="95" width="16" height="35" rx="4" fill="#6EE7B7" />
+            <text x="1142" y="122" fontSize="26">📚</text>
+
+            <rect x="1055" y="215" width="115" height="12" rx="6" fill="#D8B4FE" />
+            <text x="1085" y="205" fontSize="28">📖</text>
+            <text x="1132" y="205" fontSize="26">🌙</text>
+
+            {/* Puff / Cojín gigante de lectura */}
+            <ellipse cx="1115" cy="395" rx="58" ry="34" fill="#D4F7E6" stroke="#6EE7B7" strokeWidth="4" />
+            <text x="1115" y="401" textAnchor="middle" fill="#065F46" fontSize="11" fontWeight="800">
+              CUENTOS
+            </text>
+          </g>
+
+          {/* ==============================================================
+              9. MALETÍN TERAPÉUTICO (CLICABLE -> RECURSOS Y TUTORIAL)
+             ============================================================== */}
+          <g
+            onClick={() => onSelectObject({ type: 'resources' })}
+            onMouseEnter={() => setHoveredItem('briefcase')}
+            onMouseLeave={() => setHoveredItem(null)}
+            style={{
+              cursor: 'pointer',
+              filter: hoveredItem === 'briefcase' ? 'url(#glowEffect)' : 'url(#softShadow)',
+              transform: hoveredItem === 'briefcase' ? 'translateY(-5px) scale(1.04)' : 'none',
+              transformOrigin: '1100px 485px',
+              transition: 'all 0.25s ease'
+            }}
+          >
+            <path d="M1078 456 Q1100 436 1122 456" stroke="#A855F7" strokeWidth="5" fill="none" />
+            <rect x="1052" y="456" width="96" height="64" rx="16" fill="#E4D4F4" stroke="#A855F7" strokeWidth="4" />
+            <rect x="1088" y="478" width="24" height="18" rx="6" fill="#FFF5CC" stroke="#F59E0B" strokeWidth="2" />
+            <text x="1100" y="512" textAnchor="middle" fill="#6B21A8" fontSize="10" fontWeight="900">
+              RECURSOS
+            </text>
+          </g>
+        </svg>
+
+        {/* ETIQUETA FLOTANTE DINÁMICA AL PASAR EL CURSOR POR UN JUGUETE */}
+        {activeZone && (
+          <div
+            className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-full bg-white/95 backdrop-blur-md border-2 border-pink-400 shadow-xl rounded-2xl px-4 py-2.5 text-center transition-all duration-150"
+            style={{
+              left: `${(activeZone.badgeX / 1200) * 100}%`,
+              top: `${Math.max(18, (activeZone.badgeY / 600) * 100)}%`
+            }}
+          >
+            <div className="text-xs sm:text-sm font-extrabold text-purple-900 flex items-center justify-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-pink-500" />
+              {activeZone.title}
+            </div>
+            <div className="text-[11px] font-semibold text-pink-600">{activeZone.subtitle}</div>
+          </div>
+        )}
+      </div>
+
+      {/* Barra inferior de accesos táctiles rápidos para móviles/tabletas */}
+      <div className="bg-white/90 px-4 py-3 border-t border-pink-100 flex items-center gap-2 overflow-x-auto">
+        <span className="text-xs font-extrabold text-purple-800 whitespace-nowrap mr-1">
+          Accesos del Consultorio:
+        </span>
+        {interactiveZones.map((zone) => (
+          <button
+            key={zone.id}
+            onClick={() => onSelectObject(zone.action)}
+            onMouseEnter={() => setHoveredItem(zone.id)}
+            onMouseLeave={() => setHoveredItem(null)}
+            className="whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-bold bg-gradient-to-r from-pink-50 to-purple-50 hover:from-pink-200 hover:to-purple-200 text-purple-900 border border-pink-200 transition shadow-sm"
+          >
+            {zone.title}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+// ============================================================================
+// COMPONENTE PRINCIPAL: TERAPIK GAME
+// ============================================================================
+export default function App() {
+  // Estados de Autenticación Firebase
+  const [firebaseUser, setFirebaseUser] = useState(null);
+  const [authReady, setAuthReady] = useState(false);
+
+  // Estado de Sesión de la Plataforma (Rol: 'guest' | 'psychologist' | 'admin')
+  const [currentUser, setCurrentUser] = useState(null);
+  const [activeView, setActiveView] = useState('landing'); // landing, register, checkout, welcome, office, areas, library, news, favorites, profile, resources, faq, admin
+
+  // Datos Centralizados desde Firestore
+  const [areas, setAreas] = useState(INITIAL_AREAS);
+  const [ages, setAges] = useState(INITIAL_AGES);
+  const [games, setGames] = useState(INITIAL_GAMES);
+  const [subscribers, setSubscribers] = useState(INITIAL_SUBSCRIBERS);
+  const [platformSettings, setPlatformSettings] = useState({
+    monthlyPrice: 399,
+    currency: 'MXN',
+    billingCycleDays: 30,
+    paymentGatewayName: 'Stripe Suscripciones',
+    subscriptionPaymentUrl: 'https://buy.stripe.com/terapik-game-mensual-mxn',
+    webhookVerificationEnabled: true,
+    announcement: '✨ ¡Nuevos videojuegos terapéuticos agregados esta semana para sesiones infantiles y adolescentes!',
+    publicInviteUrl: 'https://www.terapikgame.com/unirme'
+  });
+
+  // Favoritos de la usuaria actual
+  const [favorites, setFavorites] = useState(['game-1', 'game-4']);
+
+  // Filtros de Biblioteca
+  const [selectedAreaFilter, setSelectedAreaFilter] = useState('all');
+  const [selectedAgeFilter, setSelectedAgeFilter] = useState('all');
+  const [selectedMotiveFilter, setSelectedMotiveFilter] = useState('');
+  const [selectedSkillFilter, setSelectedSkillFilter] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Modales interactivos
+  const [selectedGameModal, setSelectedGameModal] = useState(null);
+  const [playingGameModal, setPlayingGameModal] = useState(null);
+  const [toastMessage, setToastMessage] = useState(null);
+  const [copiedLink, setCopiedLink] = useState(false);
+
+  // Flujo de Registro y Pago
+  const [regForm, setRegForm] = useState({
+    name: '',
+    email: '',
+    password: '',
+    specialty: 'Psicología Clínica Infantil',
+    license: ''
+  });
+  const [pendingUser, setPendingUser] = useState(null);
+  const [isProcessingPayment, setIsProcessingPayment] = useState(false);
+
+  // Estados del Panel de Administración
+  const [adminTab, setAdminTab] = useState('games'); // games, areas, ages, subscribers, settings
+  const [editingGame, setEditingGame] = useState(null);
+  const [gameForm, setGameForm] = useState({
+    title: '',
+    areaId: 'area-1',
+    ages: ['7 a 9 años'],
+    motive: '',
+    skills: '',
+    objective: '',
+    description: '',
+    instructions: '',
+    coverPreset: 'pastel-clouds',
+    coverUrl: '',
+    externalUrl: 'https://',
+    isNew: true,
+    isActive: true
+  });
+
+  const [newAreaForm, setNewAreaForm] = useState({ name: '', icon: '🧸', color: '#FFD6E8', description: '' });
+  const [editingAreaId, setEditingAreaId] = useState(null);
+  const [newAgeLabel, setNewAgeLabel] = useState('');
+
+  // Notificación Toast elegante
+  const showToast = (msg, type = 'success') => {
+    setToastMessage({ msg, type });
+    setTimeout(() => setToastMessage(null), 4000);
+  };
+
+  // ==========================================================================
+  // 1. AUTENTICACIÓN FIREBASE (REGLA 3: AUTH ANTES DE QUERIES)
+  // ==========================================================================
+  useEffect(() => {
+    const initAuth = async () => {
+      try {
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+      } catch (err) {
+        console.error('Error inicializando auth:', err);
+      }
+    };
+    initAuth();
+    const unsub = onAuthStateChanged(auth, (user) => {
+      setFirebaseUser(user);
+      setAuthReady(true);
+    });
+    return () => unsub();
+  }, []);
+
+  // ==========================================================================
+  // 2. SUSCRIPCIÓN EN TIEMPO REAL A FIRESTORE (BIBLIOTECA CENTRALIZADA)
+  // ==========================================================================
+  useEffect(() => {
+    if (!firebaseUser) return;
+
+    // Colección de Videojuegos
+    const gamesCol = collection(db, 'artifacts', appId, 'public', 'data', 'games');
+    const unsubGames = onSnapshot(
+      gamesCol,
+      (snap) => {
+        if (!snap.empty) {
+          const loaded = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          setGames(loaded);
+        } else {
+          // Sembrar catálogo inicial si está vacío
+          INITIAL_GAMES.forEach((g) => {
+            setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'games', g.id), g).catch(() => {});
+          });
+        }
+      },
+      (err) => console.error('Error escuchando juegos:', err)
+    );
+
+    // Colección de Áreas Terapéuticas
+    const areasCol = collection(db, 'artifacts', appId, 'public', 'data', 'areas');
+    const unsubAreas = onSnapshot(
+      areasCol,
+      (snap) => {
+        if (!snap.empty) {
+          const loaded = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          setAreas(loaded);
+        } else {
+          INITIAL_AREAS.forEach((a) => {
+            setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'areas', a.id), a).catch(() => {});
+          });
+        }
+      },
+      (err) => console.error('Error escuchando áreas:', err)
+    );
+
+    // Colección de Edades
+    const agesCol = collection(db, 'artifacts', appId, 'public', 'data', 'ages');
+    const unsubAges = onSnapshot(
+      agesCol,
+      (snap) => {
+        if (!snap.empty) {
+          const loaded = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.order || 0) - (b.order || 0));
+          setAges(loaded);
+        } else {
+          INITIAL_AGES.forEach((ag) => {
+            setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'ages', ag.id), ag).catch(() => {});
+          });
+        }
+      },
+      (err) => console.error('Error escuchando edades:', err)
+    );
+
+    // Colección de Suscriptoras
+    const subsCol = collection(db, 'artifacts', appId, 'public', 'data', 'subscribers');
+    const unsubSubs = onSnapshot(
+      subsCol,
+      (snap) => {
+        if (!snap.empty) {
+          const loaded = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          setSubscribers(loaded);
+          // Sincronizar estado de suscripción en tiempo real si la psicóloga está logueada
+          setCurrentUser((prev) => {
+            if (!prev || prev.role !== 'psychologist') return prev;
+            const updatedSub = loaded.find((s) => s.email === prev.email);
+            return updatedSub ? { ...prev, ...updatedSub } : prev;
+          });
+        } else {
+          INITIAL_SUBSCRIBERS.forEach((s) => {
+            setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'subscribers', s.id), s).catch(() => {});
+          });
+        }
+      },
+      (err) => console.error('Error escuchando suscriptoras:', err)
+    );
+
+    // Configuración global de suscripción
+    const settingsDoc = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'general');
+    const unsubSettings = onSnapshot(
+      settingsDoc,
+      (snap) => {
+        if (snap.exists()) {
+          setPlatformSettings((prev) => ({ ...prev, ...snap.data() }));
+        } else {
+          setDoc(settingsDoc, platformSettings).catch(() => {});
+        }
+      },
+      (err) => console.error('Error escuchando configuración:', err)
+    );
+
+    return () => {
+      unsubGames();
+      unsubAreas();
+      unsubAges();
+      unsubSubs();
+      unsubSettings();
+    };
+  }, [firebaseUser]);
+
+  // ==========================================================================
+  // MANEJADORES DE ACCESO, REGISTRO Y PAGO
+  // ==========================================================================
+  const handleQuickDemoPsychologist = () => {
+    const sub = subscribers[0] || INITIAL_SUBSCRIBERS[0];
+    setCurrentUser({
+      ...sub,
+      role: 'psychologist'
+    });
+    setActiveView('welcome');
+    showToast('¡Bienvenida al Consultorio Virtual Terapik Game! 🧸');
+  };
+
+  const handleQuickDemoAdmin = () => {
+    setCurrentUser({
+      id: 'admin-terapik',
+      name: 'Directora Terapik (Administradora)',
+      email: 'admin@terapikgame.com',
+      role: 'admin',
+      status: 'active'
+    });
+    setActiveView('admin');
+    showToast('Sesión iniciada como Administradora Exclusiva 👑');
+  };
+
+  const handleRegisterSubmit = (e) => {
+    e.preventDefault();
+    if (!regForm.name || !regForm.email || !regForm.password) {
+      showToast('Por favor completa nombre, correo y contraseña', 'error');
+      return;
+    }
+    const newSubObj = {
+      id: `sub-${Date.now()}`,
+      name: regForm.name,
+      email: regForm.email,
+      specialty: regForm.specialty || 'Psicología Infantil',
+      license: regForm.license || 'En validación',
+      status: 'pending_payment',
+      planPrice: platformSettings.monthlyPrice,
+      currency: platformSettings.currency,
+      nextBilling: 'Pendiente de activación',
+      joinedAt: new Date().toISOString().split('T')[0],
+      lastPaymentStatus: 'Esperando confirmación Stripe'
+    };
+    setPendingUser(newSubObj);
+    setActiveView('checkout');
+  };
+
+  const handleConfirmStripePayment = async () => {
+    if (!pendingUser) return;
+    setIsProcessingPayment(true);
+    setTimeout(async () => {
+      const nextMonth = new Date();
+      nextMonth.setMonth(nextMonth.getMonth() + 1);
+      const activatedUser = {
+        ...pendingUser,
+        status: 'active',
+        planPrice: platformSettings.monthlyPrice,
+        currency: platformSettings.currency,
+        nextBilling: nextMonth.toISOString().split('T')[0],
+        lastPaymentStatus: `Pagado $${platformSettings.monthlyPrice} ${platformSettings.currency} (Stripe Verificado)`
+      };
+
+      try {
+        if (firebaseUser) {
+          await setDoc(
+            doc(db, 'artifacts', appId, 'public', 'data', 'subscribers', activatedUser.id),
+            activatedUser
+          );
+        }
+      } catch (err) {
+        console.error(err);
+      }
+
+      setSubscribers((prev) => [activatedUser, ...prev.filter((s) => s.email !== activatedUser.email)]);
+      setCurrentUser({ ...activatedUser, role: 'psychologist' });
+      setIsProcessingPayment(false);
+      setPendingUser(null);
+      setActiveView('welcome');
+      showToast('🎉 ¡Pago verificado! Tu cuenta está activa y hemos enviado tu correo de bienvenida.');
+    }, 1200);
+  };
+
+  const handleCopyInviteLink = () => {
+    navigator.clipboard?.writeText(platformSettings.publicInviteUrl);
+    setCopiedLink(true);
+    showToast('Enlace público copiado para compartir por WhatsApp, Instagram o TikTok 💖');
+    setTimeout(() => setCopiedLink(false), 3000);
+  };
+
+  // ==========================================================================
+  // MANEJADORES DEL CONSULTORIO INTERACTIVO
+  // ==========================================================================
+  const handleOfficeObjectClick = (action) => {
+    if (action.type === 'areas') {
+      setActiveView('areas');
+    } else if (action.type === 'library') {
+      setSelectedAreaFilter('all');
+      setSelectedAgeFilter('all');
+      setActiveView('library');
+    } else if (action.type === 'filter') {
+      setSelectedAreaFilter(action.areaId || 'all');
+      setSelectedAgeFilter('all');
+      setActiveView('library');
+    } else if (action.type === 'resources') {
+      setActiveView('resources');
+    }
+  };
+
+  const toggleFavorite = (gameId) => {
+    setFavorites((prev) =>
+      prev.includes(gameId) ? prev.filter((id) => id !== gameId) : [...prev, gameId]
+    );
+    showToast(
+      favorites.includes(gameId)
+        ? 'Quitado de tus favoritos'
+        : '💖 Guardado en tus videojuegos favoritos'
+    );
+  };
+
+  // ==========================================================================
+  // MANEJADORES DEL PANEL DE ADMINISTRACIÓN (CRUD CENTRALIZADO)
+  // ==========================================================================
+  const handleSaveGame = async (e) => {
+    e.preventDefault();
+    if (!gameForm.title.trim()) {
+      showToast('El nombre del videojuego es obligatorio', 'error');
+      return;
+    }
+
+    const gameId = editingGame ? editingGame.id : `game-${Date.now()}`;
+    const payload = {
+      ...gameForm,
+      id: gameId,
+      ages: gameForm.ages.length > 0 ? gameForm.ages : ['7 a 9 años']
+    };
+
+    try {
+      if (firebaseUser) {
+        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'games', gameId), payload);
+      }
+      setGames((prev) => {
+        const exists = prev.some((g) => g.id === gameId);
+        return exists ? prev.map((g) => (g.id === gameId ? payload : g)) : [payload, ...prev];
+      });
+      showToast(
+        editingGame
+          ? '✅ Videojuego actualizado para todas las suscriptoras'
+          : '🎉 Videojuego publicado en la biblioteca centralizada'
+      );
+      setEditingGame(null);
+      setGameForm({
+        title: '',
+        areaId: areas[0]?.id || 'area-1',
+        ages: ['7 a 9 años'],
+        motive: '',
+        skills: '',
+        objective: '',
+        description: '',
+        instructions: '',
+        coverPreset: 'pastel-clouds',
+        coverUrl: '',
+        externalUrl: 'https://',
+        isNew: true,
+        isActive: true
+      });
+    } catch (err) {
+      showToast('Error al guardar el videojuego', 'error');
+    }
+  };
+
+  const handleEditGameStart = (game) => {
+    setEditingGame(game);
+    setGameForm({
+      title: game.title || '',
+      areaId: game.areaId || 'area-1',
+      ages: game.ages || ['7 a 9 años'],
+      motive: game.motive || '',
+      skills: game.skills || '',
+      objective: game.objective || '',
+      description: game.description || '',
+      instructions: game.instructions || '',
+      coverPreset: game.coverPreset || 'pastel-clouds',
+      coverUrl: game.coverUrl || '',
+      externalUrl: game.externalUrl || 'https://',
+      isNew: Boolean(game.isNew),
+      isActive: game.isActive !== false
+    });
+  };
+
+  const handleToggleGameActive = async (game) => {
+    const updated = { ...game, isActive: !game.isActive };
+    try {
+      if (firebaseUser) {
+        await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'games', game.id), {
+          isActive: updated.isActive
+        });
+      }
+      setGames((prev) => prev.map((g) => (g.id === game.id ? updated : g)));
+      showToast(updated.isActive ? 'Videojuego activado' : 'Videojuego desactivado temporalmente');
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleDeleteGame = async (gameId) => {
+    try {
+      if (firebaseUser) {
+        await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'games', gameId));
+      }
+      setGames((prev) => prev.filter((g) => g.id !== gameId));
+      showToast('Videojuego eliminado de la biblioteca');
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleSaveArea = async (e) => {
+    e.preventDefault();
+    if (!newAreaForm.name.trim()) return;
+    const areaId = editingAreaId || `area-${Date.now()}`;
+    const payload = { ...newAreaForm, id: areaId };
+    try {
+      if (firebaseUser) {
+        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'areas', areaId), payload);
+      }
+      setAreas((prev) =>
+        editingAreaId ? prev.map((a) => (a.id === areaId ? payload : a)) : [...prev, payload]
+      );
+      setNewAreaForm({ name: '', icon: '🧸', color: '#FFD6E8', description: '' });
+      setEditingAreaId(null);
+      showToast('Categoría terapéutica guardada correctamente ✨');
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleAddAgeFilter = async (e) => {
+    e.preventDefault();
+    if (!newAgeLabel.trim()) return;
+    const ageId = `age-${Date.now()}`;
+    const payload = { id: ageId, label: newAgeLabel.trim(), order: ages.length + 1 };
+    try {
+      if (firebaseUser) {
+        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'ages', ageId), payload);
+      }
+      setAges((prev) => [...prev, payload]);
+      setNewAgeLabel('');
+      showToast('Rango de edad agregado ✨');
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleToggleSubscriberStatus = async (sub) => {
+    const nextStatus = sub.status === 'active' ? 'expired' : 'active';
+    const updated = {
+      ...sub,
+      status: nextStatus,
+      lastPaymentStatus:
+        nextStatus === 'active'
+          ? `Activada / Renovada ($${platformSettings.monthlyPrice} ${platformSettings.currency})`
+          : 'Suscripción vencida / restringida'
+    };
+    try {
+      if (firebaseUser) {
+        await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'subscribers', sub.id), updated);
+      }
+      setSubscribers((prev) => prev.map((s) => (s.id === sub.id ? updated : s)));
+      showToast(
+        nextStatus === 'active'
+          ? `Acceso activado para ${sub.name}`
+          : `Acceso restringido para ${sub.name}`
+      );
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleSaveSettings = async (e) => {
+    e.preventDefault();
+    try {
+      if (firebaseUser) {
+        await setDoc(
+          doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'general'),
+          platformSettings
+        );
+      }
+      showToast('Configuración de suscripción y novedades actualizada 💖');
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  // ==========================================================================
+  // FILTRADO DE BIBLIOTECA EN TIEMPO REAL
+  // ==========================================================================
+  const visibleGames = useMemo(() => {
+    return games.filter((game) => {
+      if (currentUser?.role !== 'admin' && game.isActive === false) return false;
+      if (selectedAreaFilter !== 'all' && game.areaId !== selectedAreaFilter) return false;
+      if (selectedAgeFilter !== 'all' && !(game.ages || []).includes(selectedAgeFilter)) return false;
+      if (
+        selectedMotiveFilter.trim() &&
+        !(game.motive || '').toLowerCase().includes(selectedMotiveFilter.toLowerCase()) &&
+        !(game.description || '').toLowerCase().includes(selectedMotiveFilter.toLowerCase())
+      ) {
+        return false;
+      }
+      if (
+        selectedSkillFilter.trim() &&
+        !(game.skills || '').toLowerCase().includes(selectedSkillFilter.toLowerCase())
+      ) {
+        return false;
+      }
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        const matchTitle = (game.title || '').toLowerCase().includes(q);
+        const matchDesc = (game.description || '').toLowerCase().includes(q);
+        const matchObj = (game.objective || '').toLowerCase().includes(q);
+        if (!matchTitle && !matchDesc && !matchObj) return false;
+      }
+      return true;
+    });
+  }, [
+    games,
+    currentUser,
+    selectedAreaFilter,
+    selectedAgeFilter,
+    selectedMotiveFilter,
+    selectedSkillFilter,
+    searchQuery
+  ]);
+
+  const newGamesList = useMemo(
+    () => games.filter((g) => g.isNew && g.isActive !== false),
+    [games]
+  );
+
+  const favoriteGamesList = useMemo(
+    () => games.filter((g) => favorites.includes(g.id) && g.isActive !== false),
+    [games, favorites]
+  );
+
+  // ==========================================================================
+  // RENDERIZADO DE TARJETA DE VIDEOJUEGO TERAPÉUTICO
+  // ==========================================================================
+  const renderGameCard = (game) => {
+    const area = areas.find((a) => a.id === game.areaId);
+    const preset = COVER_PRESETS.find((p) => p.id === game.coverPreset) || COVER_PRESETS[0];
+    const isFav = favorites.includes(game.id);
+
+    return (
+      <div
+        key={game.id}
+        className="group bg-white rounded-[1.75rem] border-2 border-pink-100 hover:border-pink-300 shadow-md hover:shadow-xl transition-all duration-300 overflow-hidden flex flex-col justify-between"
+      >
+        <div>
+          {/* Portada del videojuego */}
+          <div className="relative h-44 w-full overflow-hidden">
+            {game.coverUrl ? (
+              <img
+                src={game.coverUrl}
+                alt={game.title}
+                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+              />
+            ) : (
+              <div
+                className={`w-full h-full bg-gradient-to-br ${preset.bg} flex flex-col items-center justify-center p-4 group-hover:scale-105 transition-transform duration-500`}
+              >
+                <span className="text-5xl mb-1 drop-shadow-sm">{preset.emoji}</span>
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-purple-900/70 bg-white/60 px-2.5 py-0.5 rounded-full">
+                  Terapik Interactive
+                </span>
+              </div>
+            )}
+
+            {/* Etiquetas flotantes */}
+            <div className="absolute top-3 left-3 flex flex-wrap gap-1.5">
+              {game.isNew && (
+                <span className="bg-gradient-to-r from-pink-500 to-purple-500 text-white text-[11px] font-extrabold px-2.5 py-1 rounded-full shadow-sm flex items-center gap-1">
+                  <Sparkles className="w-3 h-3" /> NUEVO
+                </span>
+              )}
+            </div>
+
+            {currentUser && (
+              <button
+                onClick={() => toggleFavorite(game.id)}
+                title="Guardar en Favoritos"
+                className="absolute top-3 right-3 w-9 h-9 rounded-full bg-white/90 hover:bg-white shadow-md flex items-center justify-center transition transform hover:scale-110"
+              >
+                <Heart
+                  className={`w-4 h-4 ${
+                    isFav ? 'fill-pink-500 text-pink-500' : 'text-purple-400'
+                  }`}
+                />
+              </button>
+            )}
+          </div>
+
+          {/* Contenido clínico */}
+          <div className="p-5">
+            {area && (
+              <span
+                className="inline-flex items-center gap-1.5 text-xs font-extrabold text-purple-900 px-3 py-1 rounded-full mb-2.5"
+                style={{ backgroundColor: area.color }}
+              >
+                <span>{area.icon}</span>
+                <span>{area.name}</span>
+              </span>
+            )}
+
+            <h3 className="text-lg font-extrabold text-purple-950 leading-snug mb-2">
+              {game.title}
+            </h3>
+
+            <p className="text-xs text-slate-600 line-clamp-2 mb-3 leading-relaxed">
+              {game.description}
+            </p>
+
+            {/* Edades */}
+            <div className="flex flex-wrap gap-1 mb-3">
+              {(game.ages || []).map((age) => (
+                <span
+                  key={age}
+                  className="text-[11px] font-bold bg-sky-50 text-sky-800 border border-sky-200 px-2 py-0.5 rounded-lg"
+                >
+                  {age}
+                </span>
+              ))}
+            </div>
+
+            <div className="bg-purple-50/70 rounded-xl p-2.5 text-[11px] text-purple-900">
+              <span className="font-extrabold">🎯 Objetivo:</span> {game.objective}
+            </div>
+          </div>
+        </div>
+
+        {/* Botones de acción */}
+        <div className="px-5 pb-5 pt-1 flex items-center gap-2">
+          <button
+            onClick={() => setSelectedGameModal(game)}
+            className="flex-1 py-2.5 px-3 rounded-xl font-bold text-xs bg-purple-100 hover:bg-purple-200 text-purple-900 transition"
+          >
+            Ver Ficha Clínica
+          </button>
+          <button
+            onClick={() => setPlayingGameModal(game)}
+            className="flex-1 py-2.5 px-3 rounded-xl font-extrabold text-xs bg-gradient-to-r from-pink-500 to-purple-500 hover:from-pink-600 hover:to-purple-600 text-white shadow-md flex items-center justify-center gap-1.5 transition"
+          >
+            <Play className="w-3.5 h-3.5 fill-white" /> Iniciar
+          </button>
+        </div>
+      </div>
+    );
+  };
+
+  // ==========================================================================
+  // BLOQUEO DE SUSCRIPCIÓN VENCIDA (CONTROL DE ACCESO REAL)
+  // ==========================================================================
+  const isSubscriptionRestricted =
+    currentUser &&
+    currentUser.role === 'psychologist' &&
+    currentUser.status !== 'active' &&
+    activeView !== 'profile' &&
+    activeView !== 'faq';
+
+  return (
+    <div
+      className="min-h-screen bg-[#FFFDF9] text-slate-800 flex flex-col"
+      style={{ fontFamily: "'Quicksand', 'Nunito', system-ui, sans-serif" }}
+    >
+      {/* Importación de fuentes redondeadas Quicksand & Nunito */}
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&family=Quicksand:wght@500;600;700&display=swap');
+      `}</style>
+
+      {/* TOAST NOTIFICACIÓN FLOTANTE */}
+      {toastMessage && (
+        <div className="fixed bottom-5 right-5 z-50 max-w-sm bg-white border-2 border-pink-300 shadow-2xl rounded-2xl px-4 py-3 flex items-center gap-3 animate-bounce">
+          <span className="text-xl">{toastMessage.type === 'error' ? '⚠️' : '🧸'}</span>
+          <p className="text-xs sm:text-sm font-bold text-purple-950">{toastMessage.msg}</p>
+        </div>
+      )}
+
+      {/* ====================================================================
+          BARRA DE NAVEGACIÓN SUPERIOR PASTEL
+         ==================================================================== */}
+      <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b-2 border-pink-100 shadow-sm">
+        <div className="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          {/* Marca Terapik Game */}
+          <button
+            onClick={() => setActiveView(currentUser ? (currentUser.role === 'admin' ? 'admin' : 'office') : 'landing')}
+            className="flex items-center gap-2.5 text-left group"
+          >
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#FFD6E8] via-[#E4D4F4] to-[#D4F1F9] flex items-center justify-center text-2xl shadow-sm border-2 border-white group-hover:scale-105 transition">
+              🧸
+            </div>
+            <div>
+              <div className="flex items-center gap-1.5">
+                <span className="font-black text-lg sm:text-xl tracking-tight bg-gradient-to-r from-pink-600 to-purple-700 bg-clip-text text-transparent">
+                  TERAPIK GAME
+                </span>
+                <span className="text-xs bg-pink-100 text-pink-700 font-extrabold px-2 py-0.5 rounded-full">
+                  Terapik 🧠
+                </span>
+              </div>
+              <p className="text-[11px] font-semibold text-purple-500 hidden sm:block">
+                Consultorio Infantil Virtual & Biblioteca Terapéutica
+              </p>
+            </div>
+          </button>
+
+          {/* Menú según el rol activo */}
+          {!currentUser ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                onClick={() => setActiveView('landing')}
+                className="px-3 py-2 rounded-xl text-xs font-bold text-purple-900 hover:bg-pink-50 transition"
+              >
+                Inicio
+              </button>
+              <button
+                onClick={() => setActiveView('faq')}
+                className="px-3 py-2 rounded-xl text-xs font-bold text-purple-900 hover:bg-pink-50 transition"
+              >
+                Preguntas y Legal
+              </button>
+              <button
+                onClick={handleQuickDemoPsychologist}
+                className="px-3 py-2 rounded-xl text-xs font-extrabold bg-[#E4D4F4] hover:bg-purple-200 text-purple-950 transition"
+              >
+                Demo Psicóloga 🧸
+              </button>
+              <button
+                onClick={handleQuickDemoAdmin}
+                className="px-3 py-2 rounded-xl text-xs font-extrabold bg-[#FFF5CC] hover:bg-amber-200 text-amber-950 border border-amber-300 transition"
+              >
+                Admin Terapik 👑
+              </button>
+              <button
+                onClick={() => setActiveView('register')}
+                className="px-4 py-2 rounded-full text-xs font-extrabold bg-gradient-to-r from-pink-500 to-purple-600 text-white shadow-md hover:shadow-lg transition"
+              >
+                UNIRME A TERAPIK GAME
+              </button>
+            </div>
+          ) : (
+            <nav className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <button
+                onClick={() => setActiveView('office')}
+                className={`px-3 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 transition ${
+                  activeView === 'office'
+                    ? 'bg-pink-500 text-white shadow-sm'
+                    : 'bg-pink-50 text-purple-900 hover:bg-pink-100'
+                }`}
+              >
+                <Home className="w-3.5 h-3.5" /> Consultorio Virtual
+              </button>
+
+              <button
+                onClick={() => {
+                  setSelectedAreaFilter('all');
+                  setActiveView('library');
+                }}
+                className={`px-3 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 transition ${
+                  activeView === 'library'
+                    ? 'bg-purple-600 text-white shadow-sm'
+                    : 'bg-purple-50 text-purple-900 hover:bg-purple-100'
+                }`}
+              >
+                <Gamepad2 className="w-3.5 h-3.5" /> Biblioteca Completa
+              </button>
+
+              <button
+                onClick={() => setActiveView('news')}
+                className={`px-3 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 transition ${
+                  activeView === 'news'
+                    ? 'bg-sky-500 text-white shadow-sm'
+                    : 'bg-sky-50 text-sky-900 hover:bg-sky-100'
+                }`}
+              >
+                <Sparkles className="w-3.5 h-3.5" /> Nuevos ({newGamesList.length})
+              </button>
+
+              <button
+                onClick={() => setActiveView('favorites')}
+                className={`px-3 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 transition ${
+                  activeView === 'favorites'
+                    ? 'bg-rose-500 text-white shadow-sm'
+                    : 'bg-rose-50 text-rose-900 hover:bg-rose-100'
+                }`}
+              >
+                <Heart className="w-3.5 h-3.5" /> Favoritos ({favoriteGamesList.length})
+              </button>
+
+              <button
+                onClick={() => setActiveView('resources')}
+                className={`px-3 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 transition ${
+                  activeView === 'resources'
+                    ? 'bg-emerald-600 text-white shadow-sm'
+                    : 'bg-emerald-50 text-emerald-900 hover:bg-emerald-100'
+                }`}
+              >
+                <BookOpen className="w-3.5 h-3.5" /> Tutorial y Recursos
+              </button>
+
+              <button
+                onClick={() => setActiveView('profile')}
+                className={`px-3 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 transition ${
+                  activeView === 'profile'
+                    ? 'bg-amber-500 text-white shadow-sm'
+                    : 'bg-amber-50 text-amber-900 hover:bg-amber-100'
+                }`}
+              >
+                <User className="w-3.5 h-3.5" /> Mi Suscripción
+              </button>
+
+              {/* PANEL ADMIN EXCLUSIVO PARA LA ADMINISTRADORA */}
+              {currentUser.role === 'admin' && (
+                <button
+                  onClick={() => setActiveView('admin')}
+                  className={`px-3 py-2 rounded-xl text-xs font-black flex items-center gap-1.5 border-2 transition ${
+                    activeView === 'admin'
+                      ? 'bg-purple-950 text-amber-300 border-amber-400 shadow-md'
+                      : 'bg-amber-100 text-purple-950 border-amber-300 hover:bg-amber-200'
+                  }`}
+                >
+                  <ShieldCheck className="w-4 h-4" /> Panel Admin
+                </button>
+              )}
+
+              <button
+                onClick={() => {
+                  setCurrentUser(null);
+                  setActiveView('landing');
+                  showToast('Has cerrado sesión correctamente');
+                }}
+                title="Cerrar sesión"
+                className="p-2 rounded-xl text-slate-500 hover:bg-rose-100 hover:text-rose-700 transition"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
+            </nav>
+          )}
+        </div>
+      </header>
+
+      {/* ====================================================================
+          CONTENIDO PRINCIPAL SEGÚN LA VISTA ACTIVA
+         ==================================================================== */}
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-6 sm:py-8">
+        {/* SI LA SUSCRIPCIÓN ESTÁ VENCIDA / CANCELADA -> BLOQUEO CON OPCIÓN DE REACTIVAR */}
+        {isSubscriptionRestricted ? (
+          <div className="max-w-xl mx-auto my-10 bg-white rounded-[2rem] border-4 border-rose-200 p-8 text-center shadow-xl">
+            <div className="w-20 h-20 mx-auto rounded-full bg-rose-100 flex items-center justify-center text-4xl mb-4">
+              🔒
+            </div>
+            <h2 className="text-2xl font-black text-purple-950 mb-2">
+              Tu suscripción mensual requiere renovación
+            </h2>
+            <p className="text-sm text-slate-600 mb-6 leading-relaxed">
+              Hola <strong>{currentUser.name}</strong>, el periodo pagado de tu cuenta en{' '}
+              <strong>TERAPIK GAME</strong> ha finalizado o tiene un pago pendiente. Renueva tu
+              suscripción para reactivar inmediatamente el acceso al consultorio virtual y a todos
+              los videojuegos terapéuticos.
+            </p>
+            <div className="flex flex-wrap justify-center gap-3">
+              {platformSettings.subscriptionPaymentUrl && (
+                <a
+                  href={platformSettings.subscriptionPaymentUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-6 py-3 rounded-full font-black text-sm bg-gradient-to-r from-pink-500 to-purple-600 text-white shadow-lg hover:scale-105 transition flex items-center gap-2"
+                >
+                  Pagar en Pasarela Oficial (${platformSettings.monthlyPrice} {platformSettings.currency})
+                  <ExternalLink className="w-4 h-4" />
+                </a>
+              )}
+              <button
+                onClick={() => handleToggleSubscriberStatus(currentUser)}
+                className="px-5 py-3 rounded-full font-extrabold text-sm bg-emerald-100 hover:bg-emerald-200 text-emerald-900 transition"
+              >
+                Simular Pago Confirmado (Activar Ahora)
+              </button>
+              <button
+                onClick={() => setActiveView('profile')}
+                className="px-5 py-3 rounded-full font-bold text-sm bg-purple-100 text-purple-900"
+              >
+                Ver Detalles de Cuenta
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            {/* ==============================================================
+                VISTA 1: LANDING PAGE PÚBLICA DE INVITACIÓN (/unirme)
+               ============================================================== */}
+            {activeView === 'landing' && (
+              <div className="space-y-12">
+                {/* Banner de Enlace Público Compartible */}
+                <div className="bg-gradient-to-r from-[#FFD6E8] via-[#E4D4F4] to-[#D4F1F9] rounded-3xl p-4 sm:p-5 border-2 border-white shadow-md flex flex-wrap items-center justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    <span className="text-2xl">🔗</span>
+                    <div>
+                      <p className="text-xs font-extrabold uppercase tracking-wider text-purple-900">
+                        Enlace Público Permanente de Invitación
+                      </p>
+                      <p className="text-sm font-bold text-pink-700 break-all">
+                        {platformSettings.publicInviteUrl}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    onClick={handleCopyInviteLink}
+                    className="px-4 py-2.5 rounded-2xl bg-white hover:bg-pink-50 text-purple-950 font-extrabold text-xs shadow-sm flex items-center gap-2 transition"
+                  >
+                    {copiedLink ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4 text-pink-600" />}
+                    {copiedLink ? '¡Enlace Copiado!' : 'Copiar enlace para WhatsApp / Instagram'}
+                  </button>
+                </div>
+
+                {/* Hero Principal */}
+                <section className="grid lg:grid-cols-12 gap-8 items-center">
+                  <div className="lg:col-span-6 space-y-5">
+                    <div className="inline-flex items-center gap-2 bg-pink-100 text-pink-800 px-4 py-1.5 rounded-full text-xs font-extrabold">
+                      <Sparkles className="w-4 h-4" /> Exclusivo para Psicólogas Infantiles e Infantojuveniles
+                    </div>
+                    <h1 className="text-3xl sm:text-5xl font-black text-purple-950 leading-tight">
+                      Transforma tus sesiones en un{' '}
+                      <span className="bg-gradient-to-r from-pink-500 to-purple-600 bg-clip-text text-transparent">
+                        Consultorio Virtual Mágico
+                      </span>{' '}
+                      🧸🎮
+                    </h1>
+                    <p className="text-base text-slate-600 leading-relaxed">
+                      <strong>TERAPIK GAME</strong> (de <strong>Terapik 🧸🧠</strong>) es la
+                      biblioteca digital interactiva diseñada para acompañar a niños, niñas y
+                      adolescentes de <strong>4 a 18 años</strong>. Explora un consultorio ilustrado
+                      donde cada juguete abre herramientas terapéuticas listas para usar en sesión
+                      presencial u online.
+                    </p>
+
+                    <div className="flex flex-wrap items-center gap-3 pt-2">
+                      <button
+                        onClick={() => setActiveView('register')}
+                        className="px-7 py-4 rounded-full font-black text-sm sm:text-base bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-500 text-white shadow-xl hover:shadow-2xl hover:scale-[1.02] transition flex items-center gap-2"
+                      >
+                        UNIRME A TERAPIK GAME <ChevronRight className="w-5 h-5" />
+                      </button>
+                      <button
+                        onClick={handleQuickDemoPsychologist}
+                        className="px-5 py-3.5 rounded-full font-extrabold text-xs sm:text-sm bg-white border-2 border-purple-200 text-purple-900 hover:bg-purple-50 transition"
+                      >
+                        Probar Demo de Suscriptora ✨
+                      </button>
+                    </div>
+
+                    <div className="flex flex-wrap gap-4 pt-2 text-xs font-bold text-purple-800">
+                      <span>✅ +18 Áreas Terapéuticas</span>
+                      <span>✅ Edades 4 a 18 años</span>
+                      <span>✅ Actualizaciones constantes</span>
+                    </div>
+                  </div>
+
+                  {/* Vista Previa del Consultorio */}
+                  <div className="lg:col-span-6">
+                    <div className="bg-white p-3 rounded-[2.2rem] shadow-xl border-4 border-pink-100">
+                      <VirtualOfficeSVG
+                        onSelectObject={() => {
+                          showToast('Suscríbete o entra en modo Demo para explorar los juegos del consultorio 🧸');
+                          setActiveView('register');
+                        }}
+                      />
+                    </div>
+                  </div>
+                </section>
+
+                {/* Beneficios de la Suscripción */}
+                <section className="space-y-6">
+                  <div className="text-center max-w-2xl mx-auto">
+                    <h2 className="text-2xl sm:text-3xl font-black text-purple-950">
+                      ¿Por qué las psicólogas aman TERAPIK GAME? 💖
+                    </h2>
+                    <p className="text-sm text-slate-600 mt-1">
+                      Todo pensado para ahorrar tiempo de planeación y conectar emocionalmente con tus pacientes.
+                    </p>
+                  </div>
+
+                  <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                    {[
+                      {
+                        icon: '🏡',
+                        title: 'Consultorio Interactivo',
+                        desc: 'Cada juguete de la habitación dirige a videojuegos clasificados clínicamente.',
+                        bg: 'bg-[#FFD6E8]/50'
+                      },
+                      {
+                        icon: '🧠',
+                        title: '18 Áreas Terapéuticas',
+                        desc: 'Desde inteligencia emocional, ansiedad y duelo hasta funciones ejecutivas y adolescencia.',
+                        bg: 'bg-[#E4D4F4]/50'
+                      },
+                      {
+                        icon: '📋',
+                        title: 'Fichas Clínicas Listas',
+                        desc: 'Cada videojuego incluye objetivo terapéutico, edad recomendada e instrucciones para la psicóloga.',
+                        bg: 'bg-[#D4F1F9]/50'
+                      },
+                      {
+                        icon: '✨',
+                        title: 'Biblioteca Viva',
+                        desc: 'Nuevos videojuegos y recursos se suman automáticamente a tu cuenta sin descargas.',
+                        bg: 'bg-[#FFF5CC]/60'
+                      }
+                    ].map((b, idx) => (
+                      <div
+                        key={idx}
+                        className={`${b.bg} rounded-3xl p-6 border-2 border-white shadow-md`}
+                      >
+                        <div className="text-4xl mb-3">{b.icon}</div>
+                        <h3 className="font-extrabold text-purple-950 text-base mb-1.5">{b.title}</h3>
+                        <p className="text-xs text-slate-700 leading-relaxed">{b.desc}</p>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+
+                {/* Muestra Visual de Videojuegos */}
+                <section className="space-y-6">
+                  <div className="flex flex-wrap items-end justify-between gap-2">
+                    <div>
+                      <h2 className="text-2xl font-black text-purple-950">
+                        Muestra de Videojuegos Terapéuticos 🎮
+                      </h2>
+                      <p className="text-xs sm:text-sm text-slate-600">
+                        Explora algunos de los recursos interactivos disponibles dentro de la membresía.
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => setActiveView('register')}
+                      className="text-xs font-extrabold text-pink-600 hover:underline"
+                    >
+                      Desbloquear biblioteca completa →
+                    </button>
+                  </div>
+
+                  <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                    {games.slice(0, 4).map((g) => renderGameCard(g))}
+                  </div>
+                </section>
+
+                {/* Tarjeta de Membresía Mensual */}
+                <section className="max-w-2xl mx-auto bg-gradient-to-br from-[#FFD6E8] via-[#FFFDF9] to-[#E4D4F4] rounded-[2.5rem] p-8 sm:p-10 border-4 border-white shadow-2xl text-center">
+                  <span className="inline-block bg-purple-900 text-white text-xs font-extrabold px-4 py-1 rounded-full mb-3">
+                    MEMBRESÍA PROFESIONAL MENSUAL
+                  </span>
+                  <h2 className="text-2xl sm:text-3xl font-black text-purple-950">
+                    Acceso Ilimitado a TERAPIK GAME 🧸
+                  </h2>
+                  <div className="my-5 flex items-baseline justify-center gap-1">
+                    <span className="text-5xl font-black text-pink-600">
+                      ${platformSettings.monthlyPrice}
+                    </span>
+                    <span className="text-base font-extrabold text-purple-900">
+                      {platformSettings.currency} / mes
+                    </span>
+                  </div>
+                  <ul className="text-left max-w-md mx-auto space-y-2.5 text-sm font-semibold text-purple-950 mb-7">
+                    <li>💖 Acceso completo al Consultorio Infantil Virtual Interactivo</li>
+                    <li>🎮 Uso ilimitado de todos los videojuegos en sesiones presenciales y online</li>
+                    <li>📚 Las 18 áreas terapéuticas + filtros por edad (4 a 18 años)</li>
+                    <li>🆕 Incorporación automática de nuevos videojuegos cada mes</li>
+                    <li>🔒 Cancelación sencilla en cualquier momento desde tu perfil</li>
+                  </ul>
+                  <button
+                    onClick={() => setActiveView('register')}
+                    className="w-full sm:w-auto px-10 py-4 rounded-full font-black text-base bg-gradient-to-r from-pink-500 to-purple-600 text-white shadow-xl hover:scale-105 transition"
+                  >
+                    UNIRME A TERAPIK GAME AHORA ✨
+                  </button>
+                </section>
+              </div>
+            )}
+
+            {/* ==============================================================
+                VISTA 2: REGISTRO DE PSICÓLOGAS
+               ============================================================== */}
+            {activeView === 'register' && (
+              <div className="max-w-lg mx-auto bg-white rounded-[2rem] border-4 border-pink-100 p-6 sm:p-8 shadow-xl">
+                <div className="text-center mb-6">
+                  <span className="text-4xl">🧸💖</span>
+                  <h2 className="text-2xl font-black text-purple-950 mt-2">
+                    Crea tu Cuenta Profesional
+                  </h2>
+                  <p className="text-xs text-slate-600 mt-1">
+                    Paso 1 de 2 · Completa tus datos para activar tu consultorio virtual
+                  </p>
+                </div>
+
+                <form onSubmit={handleRegisterSubmit} className="space-y-4">
+                  <div>
+                    <label className="block text-xs font-extrabold text-purple-900 mb-1">
+                      Nombre completo (con título profesional) *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Ej. Psic. Ana Sofía López"
+                      value={regForm.name}
+                      onChange={(e) => setRegForm({ ...regForm, name: e.target.value })}
+                      className="w-full px-4 py-3 rounded-2xl border-2 border-pink-100 focus:border-pink-400 outline-none text-sm"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-extrabold text-purple-900 mb-1">
+                      Correo electrónico profesional *
+                    </label>
+                    <input
+                      type="email"
+                      required
+                      placeholder="tu.correo@consultorio.com"
+                      value={regForm.email}
+                      onChange={(e) => setRegForm({ ...regForm, email: e.target.value })}
+                      className="w-full px-4 py-3 rounded-2xl border-2 border-pink-100 focus:border-pink-400 outline-none text-sm"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-extrabold text-purple-900 mb-1">
+                      Contraseña *
+                    </label>
+                    <input
+                      type="password"
+                      required
+                      placeholder="Mínimo 8 caracteres"
+                      value={regForm.password}
+                      onChange={(e) => setRegForm({ ...regForm, password: e.target.value })}
+                      className="w-full px-4 py-3 rounded-2xl border-2 border-pink-100 focus:border-pink-400 outline-none text-sm"
+                    />
+                  </div>
+
+                  <div className="grid sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-extrabold text-purple-900 mb-1">
+                        Especialidad
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="Infantil / Juvenil"
+                        value={regForm.specialty}
+                        onChange={(e) => setRegForm({ ...regForm, specialty: e.target.value })}
+                        className="w-full px-4 py-3 rounded-2xl border-2 border-pink-100 focus:border-pink-400 outline-none text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-extrabold text-purple-900 mb-1">
+                        Cédula Profesional (Opcional)
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="Ej. 12345678"
+                        value={regForm.license}
+                        onChange={(e) => setRegForm({ ...regForm, license: e.target.value })}
+                        className="w-full px-4 py-3 rounded-2xl border-2 border-pink-100 focus:border-pink-400 outline-none text-sm"
+                      />
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="w-full py-3.5 rounded-full font-black text-sm bg-gradient-to-r from-pink-500 to-purple-600 text-white shadow-lg hover:opacity-95 transition mt-2"
+                  >
+                    Continuar al Pago Seguro ({platformSettings.monthlyPrice} {platformSettings.currency}) →
+                  </button>
+                </form>
+              </div>
+            )}
+
+            {/* ==============================================================
+                VISTA 3: CHECKOUT / VERIFICACIÓN DE PAGO RECURRENTE STRIPE
+               ============================================================== */}
+            {activeView === 'checkout' && pendingUser && (
+              <div className="max-w-lg mx-auto bg-white rounded-[2rem] border-4 border-purple-100 p-6 sm:p-8 shadow-xl space-y-5">
+                <div className="flex items-center justify-between border-b border-pink-100 pb-4">
+                  <div>
+                    <span className="text-xs font-extrabold text-pink-600 uppercase">
+                      Paso 2 de 2 · {platformSettings.paymentGatewayName || 'Pasarela Segura'}
+                    </span>
+                    <h2 className="text-xl font-black text-purple-950">
+                      Suscripción Mensual TERAPIK GAME
+                    </h2>
+                  </div>
+                  <CreditCard className="w-8 h-8 text-purple-600" />
+                </div>
+
+                <div className="bg-purple-50/80 rounded-2xl p-4 space-y-1.5 text-xs">
+                  <p>
+                    <strong>Suscriptora:</strong> {pendingUser.name}
+                  </p>
+                  <p>
+                    <strong>Correo de acceso:</strong> {pendingUser.email}
+                  </p>
+                  <p>
+                    <strong>Total mensual recurrente:</strong>{' '}
+                    <span className="text-base font-black text-pink-600">
+                      ${platformSettings.monthlyPrice} {platformSettings.currency}
+                    </span>{' '}
+                    <span className="text-slate-500">
+                      (cada {platformSettings.billingCycleDays || 30} días)
+                    </span>
+                  </p>
+                </div>
+
+                {/* Enlace Oficial de Pago Configurado por la Administradora */}
+                <div className="bg-gradient-to-br from-pink-50 via-purple-50 to-sky-50 border-2 border-pink-200 rounded-2xl p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-black text-purple-950 flex items-center gap-1.5">
+                      <CreditCard className="w-4 h-4 text-pink-600" />
+                      Enlace Oficial de Suscripción
+                    </span>
+                    <span className="text-[11px] font-extrabold bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full">
+                      ● Verificación Automática
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-600 leading-relaxed">
+                    Haz clic en el siguiente botón para completar tu pago recurrente de forma segura
+                    en <strong>{platformSettings.paymentGatewayName || 'Stripe'}</strong>:
+                  </p>
+                  <a
+                    href={platformSettings.subscriptionPaymentUrl || 'https://buy.stripe.com'}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full py-3.5 px-4 rounded-full font-black text-sm bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-500 text-white shadow-lg hover:opacity-95 transition flex items-center justify-center gap-2"
+                  >
+                    Ir al Enlace de Pago (${platformSettings.monthlyPrice} {platformSettings.currency})
+                    <ExternalLink className="w-4 h-4" />
+                  </a>
+                  <p className="text-[10px] text-center text-slate-500 break-all">
+                    URL configurada: {platformSettings.subscriptionPaymentUrl}
+                  </p>
+                </div>
+
+                <div className="border-t border-pink-100 pt-4 space-y-3">
+                  <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-[11px] text-amber-900">
+                    🔒 Una vez confirmado el pago mediante webhook seguro, tu cuenta se activa
+                    automáticamente. Para probar ahora mismo en modo demostración, utiliza el botón
+                    de confirmación inmediata:
+                  </div>
+
+                  <button
+                    onClick={handleConfirmStripePayment}
+                    disabled={isProcessingPayment}
+                    className="w-full py-3.5 rounded-full font-black text-xs sm:text-sm bg-gradient-to-r from-emerald-500 to-teal-600 text-white shadow-md hover:opacity-95 transition"
+                  >
+                    {isProcessingPayment
+                      ? 'Verificando pago con pasarela...'
+                      : `Simular Confirmación de Pago y Activar Cuenta Ahora ✨`}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* ==============================================================
+                VISTA 4: PANTALLA DE BIENVENIDA AL INICIAR SESIÓN (EXACTA)
+               ============================================================== */}
+            {activeView === 'welcome' && currentUser && (
+              <div className="space-y-10">
+                <div className="bg-gradient-to-br from-[#FFD6E8] via-[#FFFDF9] to-[#E4D4F4] rounded-[2.5rem] p-8 sm:p-12 border-4 border-white shadow-xl text-center max-w-4xl mx-auto">
+                  <div className="text-5xl mb-4">🧸✨🧠</div>
+                  <h1 className="text-2xl sm:text-4xl font-black text-purple-950 mb-4 leading-snug">
+                    «¡Bienvenida a tu consultorio virtual TERAPIK GAME! 🧸
+                  </h1>
+                  <p className="text-base sm:text-lg font-semibold text-purple-900/90 max-w-2xl mx-auto leading-relaxed mb-8">
+                    Un espacio creado para que tus sesiones sean más dinámicas, creativas e
+                    interactivas. Explora nuestro consultorio, descubre nuevos videojuegos y
+                    encuentra recursos para acompañar a tus pacientes».
+                  </p>
+                  <div className="flex flex-wrap justify-center gap-4">
+                    <button
+                      onClick={() => setActiveView('office')}
+                      className="px-8 py-4 rounded-full font-black text-base bg-gradient-to-r from-pink-500 to-purple-600 text-white shadow-xl hover:scale-105 transition flex items-center gap-2"
+                    >
+                      Entrar al Consultorio Virtual 🏡
+                    </button>
+                    <button
+                      onClick={() => setActiveView('library')}
+                      className="px-6 py-4 rounded-full font-extrabold text-sm bg-white text-purple-900 border-2 border-purple-200 hover:bg-purple-50 transition"
+                    >
+                      Ir a la Biblioteca Completa 🎮
+                    </button>
+                  </div>
+                </div>
+
+                {/* Vitrina de Videojuegos Nuevos */}
+                <section className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-xl sm:text-2xl font-black text-purple-950 flex items-center gap-2">
+                      <Sparkles className="w-6 h-6 text-pink-500" /> Últimas Incorporaciones (Videojuegos Nuevos)
+                    </h2>
+                    <button
+                      onClick={() => setActiveView('news')}
+                      className="text-xs font-extrabold text-pink-600 hover:underline"
+                    >
+                      Ver todos los nuevos →
+                    </button>
+                  </div>
+                  <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                    {newGamesList.slice(0, 4).map((g) => renderGameCard(g))}
+                  </div>
+                </section>
+              </div>
+            )}
+
+            {/* ==============================================================
+                VISTA 5: CONSULTORIO INFANTIL VIRTUAL INTERACTIVO
+               ============================================================== */}
+            {activeView === 'office' && (
+              <div className="space-y-8">
+                {/* Banner de novedad */}
+                <div className="bg-gradient-to-r from-[#FFF5CC] via-[#FFD6E8] to-[#E4D4F4] px-5 py-3 rounded-2xl border border-white shadow-sm flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs sm:text-sm font-extrabold text-purple-950">
+                    {platformSettings.announcement}
+                  </p>
+                  <button
+                    onClick={() => setActiveView('areas')}
+                    className="text-xs font-black bg-white/80 hover:bg-white text-pink-700 px-3 py-1.5 rounded-full shadow-sm"
+                  >
+                    Ver las {areas.length} Áreas Terapéuticas →
+                  </button>
+                </div>
+
+                {/* Ilustración SVG Panorámica Interactiva */}
+                <VirtualOfficeSVG onSelectObject={handleOfficeObjectClick} />
+
+                {/* Acceso directo visual a áreas destacadas */}
+                <section className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-xl font-black text-purple-950">
+                      Explorar por Área Terapéutica 🌈
+                    </h2>
+                    <button
+                      onClick={() => setActiveView('areas')}
+                      className="text-xs font-extrabold text-purple-700 hover:underline"
+                    >
+                      Ver todas las categorías ({areas.length}) →
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+                    {areas.slice(0, 6).map((area) => {
+                      const count = games.filter(
+                        (g) => g.areaId === area.id && g.isActive !== false
+                      ).length;
+                      return (
+                        <button
+                          key={area.id}
+                          onClick={() => {
+                            setSelectedAreaFilter(area.id);
+                            setActiveView('library');
+                          }}
+                          style={{ backgroundColor: area.color }}
+                          className="p-4 rounded-3xl border-2 border-white shadow-sm hover:shadow-md hover:-translate-y-1 transition text-left flex flex-col justify-between"
+                        >
+                          <span className="text-2xl mb-2">{area.icon}</span>
+                          <div>
+                            <div className="font-extrabold text-xs text-purple-950 leading-tight">
+                              {area.name}
+                            </div>
+                            <div className="text-[11px] font-bold text-purple-800/70 mt-1">
+                              {count} {count === 1 ? 'juego' : 'juegos'}
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              </div>
+            )}
+
+            {/* ==============================================================
+                VISTA 6: TODAS LAS 18+ ÁREAS TERAPÉUTICAS
+               ============================================================== */}
+            {activeView === 'areas' && (
+              <div className="space-y-6">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h1 className="text-2xl sm:text-3xl font-black text-purple-950">
+                      Áreas Terapéuticas ({areas.length}) 🧸📚
+                    </h1>
+                    <p className="text-xs sm:text-sm text-slate-600">
+                      Selecciona una categoría clínica para ver todos sus videojuegos disponibles.
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => setActiveView('office')}
+                    className="px-4 py-2 rounded-full text-xs font-extrabold bg-pink-100 text-pink-900 hover:bg-pink-200 transition"
+                  >
+                    ← Volver al Consultorio
+                  </button>
+                </div>
+
+                <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                  {areas.map((area) => {
+                    const count = games.filter(
+                      (g) => g.areaId === area.id && g.isActive !== false
+                    ).length;
+                    return (
+                      <div
+                        key={area.id}
+                        onClick={() => {
+                          setSelectedAreaFilter(area.id);
+                          setActiveView('library');
+                        }}
+                        style={{ backgroundColor: area.color }}
+                        className="cursor-pointer rounded-[1.75rem] p-6 border-4 border-white shadow-md hover:shadow-xl hover:-translate-y-1 transition flex flex-col justify-between"
+                      >
+                        <div>
+                          <div className="flex items-center justify-between mb-3">
+                            <span className="text-4xl">{area.icon}</span>
+                            <span className="bg-white/80 text-purple-950 text-xs font-extrabold px-3 py-1 rounded-full">
+                              {count} {count === 1 ? 'videojuego' : 'videojuegos'}
+                            </span>
+                          </div>
+                          <h3 className="text-lg font-black text-purple-950 mb-1.5">{area.name}</h3>
+                          <p className="text-xs text-purple-900/80 leading-relaxed">
+                            {area.description}
+                          </p>
+                        </div>
+                        <div className="mt-4 pt-3 border-t border-white/60 flex items-center justify-between text-xs font-extrabold text-purple-950">
+                          <span>Explorar categoría</span>
+                          <ChevronRight className="w-4 h-4" />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* ==============================================================
+                VISTA 7: BIBLIOTECA COMPLETA CON FILTROS AVANZADOS
+               ============================================================== */}
+            {activeView === 'library' && (
+              <div className="space-y-6">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h1 className="text-2xl sm:text-3xl font-black text-purple-950">
+                      Biblioteca de Videojuegos Terapéuticos 🎮
+                    </h1>
+                    <p className="text-xs sm:text-sm text-slate-600">
+                      Filtra por área terapéutica, rango de edad, motivo de consulta o habilidad a
+                      trabajar.
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => {
+                      setSelectedAreaFilter('all');
+                      setSelectedAgeFilter('all');
+                      setSelectedMotiveFilter('');
+                      setSelectedSkillFilter('');
+                      setSearchQuery('');
+                    }}
+                    className="px-4 py-2 rounded-full text-xs font-extrabold bg-purple-100 text-purple-900 hover:bg-purple-200 transition"
+                  >
+                    Limpiar Filtros ✨
+                  </button>
+                </div>
+
+                {/* Panel de Filtros Combinables */}
+                <div className="bg-white rounded-3xl p-5 border-2 border-pink-100 shadow-md grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                  {/* Búsqueda general */}
+                  <div>
+                    <label className="block text-[11px] font-extrabold text-purple-900 mb-1">
+                      🔍 Buscar videojuego
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Nombre o palabra clave..."
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-pink-200 text-xs outline-none focus:border-pink-400"
+                    />
+                  </div>
+
+                  {/* Filtro Área Terapéutica */}
+                  <div>
+                    <label className="block text-[11px] font-extrabold text-purple-900 mb-1">
+                      🧸 Área Terapéutica
+                    </label>
+                    <select
+                      value={selectedAreaFilter}
+                      onChange={(e) => setSelectedAreaFilter(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-pink-200 text-xs outline-none focus:border-pink-400 bg-white"
+                    >
+                      <option value="all">Todas las áreas ({areas.length})</option>
+                      {areas.map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.icon} {a.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Filtro Edad */}
+                  <div>
+                    <label className="block text-[11px] font-extrabold text-purple-900 mb-1">
+                      🎂 Edad Recomendada
+                    </label>
+                    <select
+                      value={selectedAgeFilter}
+                      onChange={(e) => setSelectedAgeFilter(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-pink-200 text-xs outline-none focus:border-pink-400 bg-white"
+                    >
+                      <option value="all">Todas las edades (4 a 18 años)</option>
+                      {ages.map((ag) => (
+                        <option key={ag.id} value={ag.label}>
+                          {ag.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Filtro Motivo de Consulta */}
+                  <div>
+                    <label className="block text-[11px] font-extrabold text-purple-900 mb-1">
+                      📋 Motivo de Consulta
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Ej. Ansiedad, duelo, TDAH..."
+                      value={selectedMotiveFilter}
+                      onChange={(e) => setSelectedMotiveFilter(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-pink-200 text-xs outline-none focus:border-pink-400"
+                    />
+                  </div>
+
+                  {/* Filtro Habilidad */}
+                  <div>
+                    <label className="block text-[11px] font-extrabold text-purple-900 mb-1">
+                      🌟 Habilidad a Trabajar
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Ej. Empatía, respiración..."
+                      value={selectedSkillFilter}
+                      onChange={(e) => setSelectedSkillFilter(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-pink-200 text-xs outline-none focus:border-pink-400"
+                    />
+                  </div>
+                </div>
+
+                {/* Resultados */}
+                {visibleGames.length === 0 ? (
+                  <div className="bg-white rounded-3xl p-10 text-center border-2 border-dashed border-pink-200">
+                    <span className="text-4xl">🧸🔍</span>
+                    <h3 className="text-lg font-extrabold text-purple-950 mt-2">
+                      No encontramos videojuegos con esos filtros
+                    </h3>
+                    <p className="text-xs text-slate-600 mt-1">
+                      Intenta seleccionar "Todas las edades" o limpia los filtros de búsqueda.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                    {visibleGames.map((g) => renderGameCard(g))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ==============================================================
+                VISTA 8: VIDEOJUEGOS NUEVOS Y FAVORITOS
+               ============================================================== */}
+            {(activeView === 'news' || activeView === 'favorites') && (
+              <div className="space-y-6">
+                <div>
+                  <h1 className="text-2xl sm:text-3xl font-black text-purple-950">
+                    {activeView === 'news'
+                      ? '✨ Videojuegos Nuevos en TERAPIK GAME'
+                      : '💖 Mis Videojuegos Favoritos'}
+                  </h1>
+                  <p className="text-xs sm:text-sm text-slate-600">
+                    {activeView === 'news'
+                      ? 'Descubre los últimos recursos añadidos a la plataforma para tus próximas sesiones.'
+                      : 'Acceso rápido a tus videojuegos terapéuticos preferidos.'}
+                  </p>
+                </div>
+
+                <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                  {(activeView === 'news' ? newGamesList : favoriteGamesList).map((g) =>
+                    renderGameCard(g)
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* ==============================================================
+                VISTA 9: RECURSOS COMPLEMENTARIOS Y TUTORIAL DE USO
+               ============================================================== */}
+            {activeView === 'resources' && (
+              <div className="space-y-8">
+                <div className="bg-gradient-to-r from-[#D4F7E6] via-[#D4F1F9] to-[#E4D4F4] rounded-[2rem] p-6 sm:p-8 border-4 border-white shadow-md">
+                  <h1 className="text-2xl sm:text-3xl font-black text-purple-950 mb-2">
+                    🎒 Maletín Terapéutico & Tutorial de Uso
+                  </h1>
+                  <p className="text-sm text-purple-900">
+                    Guía práctica para aprovechar TERAPIK GAME en sesiones presenciales y por
+                    videollamada (Zoom, Meet, Teams).
+                  </p>
+                </div>
+
+                <div className="grid md:grid-cols-3 gap-6">
+                  {[
+                    {
+                      step: 'Paso 1',
+                      title: 'Explora el Consultorio con tu Paciente',
+                      desc: 'Comparte tu pantalla y deja que el niño, niña o adolescente elija un juguete del consultorio virtual para romper el hielo.',
+                      emoji: '🏡'
+                    },
+                    {
+                      step: 'Paso 2',
+                      title: 'Revisa la Ficha Clínica Antes de Iniciar',
+                      desc: 'Consulta el objetivo terapéutico, el rango de edad y las preguntas guía sugeridas para profundizar durante el juego.',
+                      emoji: '📋'
+                    },
+                    {
+                      step: 'Paso 3',
+                      title: 'Cede el Control o Jueguen en Equipo',
+                      desc: 'En sesiones online puedes dar el control remoto del mouse o pedir que te indique qué decisiones tomar en cada pantalla.',
+                      emoji: '🎮'
+                    }
+                  ].map((item, i) => (
+                    <div
+                      key={i}
+                      className="bg-white rounded-3xl p-6 border-2 border-pink-100 shadow-md space-y-2"
+                    >
+                      <span className="inline-block bg-pink-100 text-pink-800 text-xs font-extrabold px-3 py-1 rounded-full">
+                        {item.step}
+                      </span>
+                      <div className="text-4xl py-1">{item.emoji}</div>
+                      <h3 className="text-lg font-extrabold text-purple-950">{item.title}</h3>
+                      <p className="text-xs text-slate-600 leading-relaxed">{item.desc}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* ==============================================================
+                VISTA 10: MI PERFIL Y MI SUSCRIPCIÓN
+               ============================================================== */}
+            {activeView === 'profile' && currentUser && (
+              <div className="max-w-3xl mx-auto space-y-6">
+                <div className="bg-white rounded-[2rem] p-6 sm:p-8 border-2 border-pink-100 shadow-lg space-y-6">
+                  <div className="flex flex-wrap items-center justify-between gap-4 border-b border-pink-100 pb-5">
+                    <div className="flex items-center gap-4">
+                      <div className="w-16 h-16 rounded-3xl bg-gradient-to-br from-pink-200 to-purple-200 flex items-center justify-center text-3xl">
+                        👩‍⚕️
+                      </div>
+                      <div>
+                        <h2 className="text-xl font-black text-purple-950">{currentUser.name}</h2>
+                        <p className="text-xs font-semibold text-slate-600">{currentUser.email}</p>
+                        <span className="inline-block mt-1 text-[11px] font-extrabold bg-purple-100 text-purple-900 px-3 py-0.5 rounded-full">
+                          {currentUser.role === 'admin'
+                            ? 'Cuenta Administradora Exclusiva'
+                            : currentUser.specialty || 'Psicóloga Infantil'}
+                        </span>
+                      </div>
+                    </div>
+
+                    <span
+                      className={`px-4 py-1.5 rounded-full text-xs font-black ${
+                        currentUser.status === 'active'
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : 'bg-rose-100 text-rose-800'
+                      }`}
+                    >
+                      {currentUser.status === 'active'
+                        ? '● SUSCRIPCIÓN ACTIVA'
+                        : '● SUSCRIPCIÓN VENCIDA / CANCELADA'}
+                    </span>
+                  </div>
+
+                  {currentUser.role === 'psychologist' && (
+                    <div className="space-y-4">
+                      <div className="grid sm:grid-cols-3 gap-4 text-xs">
+                        <div className="bg-pink-50/70 p-4 rounded-2xl">
+                          <p className="font-extrabold text-purple-950">Plan Mensual</p>
+                          <p className="text-lg font-black text-pink-600 mt-1">
+                            ${platformSettings.monthlyPrice} {platformSettings.currency} / mes
+                          </p>
+                        </div>
+                        <div className="bg-purple-50/70 p-4 rounded-2xl">
+                          <p className="font-extrabold text-purple-950">Próxima Renovación</p>
+                          <p className="text-sm font-bold text-purple-800 mt-1">
+                            {currentUser.nextBilling || '2027-01-14'}
+                          </p>
+                        </div>
+                        <div className="bg-sky-50/70 p-4 rounded-2xl">
+                          <p className="font-extrabold text-purple-950">Ciclo de Cobro</p>
+                          <p className="text-sm font-bold text-sky-900 mt-1">
+                            Cada {platformSettings.billingCycleDays || 30} días ({platformSettings.paymentGatewayName || 'Stripe'})
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Acceso directo al Enlace Oficial de Pago para renovar o actualizar método */}
+                      <div className="bg-gradient-to-r from-pink-50 to-purple-50 border border-pink-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+                        <div className="text-xs">
+                          <p className="font-extrabold text-purple-950">
+                            💳 Enlace Oficial de Pago y Renovación de Suscripción
+                          </p>
+                          <p className="text-slate-600 mt-0.5">
+                            Utiliza la pasarela oficial para renovar tu membresía o actualizar tu
+                            tarjeta recurrente.
+                          </p>
+                        </div>
+                        {platformSettings.subscriptionPaymentUrl && (
+                          <a
+                            href={platformSettings.subscriptionPaymentUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-4 py-2.5 rounded-xl font-extrabold text-xs bg-gradient-to-r from-pink-500 to-purple-600 text-white shadow-sm hover:opacity-95 flex items-center gap-1.5"
+                          >
+                            Abrir Enlace de Pago <ExternalLink className="w-3.5 h-3.5" />
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {currentUser.role === 'psychologist' && (
+                    <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
+                      <p className="text-xs text-slate-500">
+                        Puedes pausar, cancelar o reactivar tu renovación automática cuando lo
+                        necesites.
+                      </p>
+                      <button
+                        onClick={() => handleToggleSubscriberStatus(currentUser)}
+                        className={`px-4 py-2.5 rounded-xl text-xs font-extrabold transition ${
+                          currentUser.status === 'active'
+                            ? 'bg-rose-100 text-rose-800 hover:bg-rose-200'
+                            : 'bg-emerald-600 text-white hover:bg-emerald-700'
+                        }`}
+                      >
+                        {currentUser.status === 'active'
+                          ? 'Cancelar Suscripción Mensual'
+                          : 'Simular Reactivación Inmediata'}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* ==============================================================
+                VISTA 11: PREGUNTAS FRECUENTES, SOPORTE Y LEGAL
+               ============================================================== */}
+            {activeView === 'faq' && (
+              <div className="max-w-3xl mx-auto space-y-6">
+                <h1 className="text-2xl sm:text-3xl font-black text-purple-950">
+                  Preguntas Frecuentes, Soporte y Políticas 🧸📄
+                </h1>
+                <div className="space-y-4">
+                  {[
+                    {
+                      q: '¿Cómo utilizo TERAPIK GAME en mis sesiones online?',
+                      a: 'Solo inicia sesión en tu consultorio virtual, comparte la ventana de tu navegador en Zoom o Google Meet y explora los juguetes interactivos junto con tu paciente.'
+                    },
+                    {
+                      q: '¿Se agregan nuevos videojuegos sin costo adicional?',
+                      a: '¡Sí! Tu suscripción mensual incluye acceso inmediato y automático a cada nuevo videojuego o categoría que el equipo de Terapik publique.'
+                    },
+                    {
+                      q: '¿Puedo cancelar mi suscripción en cualquier momento?',
+                      a: 'Por supuesto. Desde el apartado "Mi Suscripción" puedes cancelar la renovación automática con un clic y conservarás tu acceso hasta finalizar el periodo ya pagado.'
+                    },
+                    {
+                      q: 'Privacidad, Términos y Contacto',
+                      a: 'Todos los datos personales y pagos recurrentes están cifrados bajo estándares internacionales SSL y Stripe. Soporte directo: soporte@terapikgame.com.'
+                    }
+                  ].map((item, idx) => (
+                    <div
+                      key={idx}
+                      className="bg-white rounded-3xl p-5 border-2 border-pink-100 shadow-sm"
+                    >
+                      <h3 className="font-extrabold text-purple-950 text-sm mb-1.5">{item.q}</h3>
+                      <p className="text-xs text-slate-600 leading-relaxed">{item.a}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* ==============================================================
+                VISTA 12: PANEL DE ADMINISTRACIÓN EXCLUSIVO (SOLO ADMIN)
+               ============================================================== */}
+            {activeView === 'admin' && currentUser?.role === 'admin' && (
+              <div className="space-y-6">
+                {/* Encabezado Admin */}
+                <div className="bg-gradient-to-r from-purple-950 via-purple-900 to-pink-900 text-white rounded-[2rem] p-6 sm:p-8 shadow-xl flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <span className="inline-flex items-center gap-1.5 bg-amber-400/20 text-amber-300 text-xs font-extrabold px-3 py-1 rounded-full mb-2">
+                      <ShieldCheck className="w-4 h-4" /> PANEL EXCLUSIVO ADMINISTRADORA TERAPIK
+                    </span>
+                    <h1 className="text-2xl sm:text-3xl font-black">
+                      Gestión Centralizada de TERAPIK GAME 👑
+                    </h1>
+                    <p className="text-xs sm:text-sm text-purple-200 mt-1">
+                      Cada cambio que guardes aquí se sincroniza automáticamente en tiempo real
+                      para todas las psicólogas suscritas.
+                    </p>
+                  </div>
+
+                  {/* Enlace público rápido */}
+                  <div className="bg-white/10 backdrop-blur-md rounded-2xl p-3.5 border border-white/20">
+                    <p className="text-[11px] font-bold text-pink-200 mb-1">
+                      Enlace Público para Compartir:
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <code className="text-xs font-bold text-white">
+                        {platformSettings.publicInviteUrl}
+                      </code>
+                      <button
+                        onClick={handleCopyInviteLink}
+                        className="px-3 py-1.5 rounded-xl bg-pink-500 hover:bg-pink-400 text-white text-xs font-extrabold flex items-center gap-1"
+                      >
+                        <Copy className="w-3.5 h-3.5" /> Copiar
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Pestañas de Administración */}
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    { id: 'games', label: `🎮 Videojuegos (${games.length})` },
+                    { id: 'areas', label: `🌈 Categorías Terapéuticas (${areas.length})` },
+                    { id: 'ages', label: `🎂 Filtros de Edades (${ages.length})` },
+                    { id: 'subscribers', label: `👩‍⚕️ Suscriptoras y Pagos (${subscribers.length})` },
+                    { id: 'settings', label: '💳 Configuración y Pagos' }
+                  ].map((tab) => (
+                    <button
+                      key={tab.id}
+                      onClick={() => setAdminTab(tab.id)}
+                      className={`px-4 py-2.5 rounded-2xl text-xs font-extrabold transition ${
+                        adminTab === tab.id
+                          ? 'bg-purple-900 text-white shadow-md'
+                          : 'bg-white text-purple-950 border border-pink-200 hover:bg-pink-50'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* TAB 1: GESTIÓN DE VIDEOJUEGOS (AGREGAR, EDITAR, DESACTIVAR, ELIMINAR) */}
+                {adminTab === 'games' && (
+                  <div className="grid lg:grid-cols-12 gap-6">
+                    {/* Formulario Agregar / Editar */}
+                    <form
+                      onSubmit={handleSaveGame}
+                      className="lg:col-span-5 bg-white rounded-3xl p-6 border-2 border-pink-200 shadow-md space-y-4 h-fit"
+                    >
+                      <h2 className="text-lg font-black text-purple-950 flex items-center gap-2">
+                        <Plus className="w-5 h-5 text-pink-600" />
+                        {editingGame ? 'Editar Videojuego' : 'Agregar Nuevo Videojuego'}
+                      </h2>
+
+                      <div>
+                        <label className="block text-xs font-extrabold text-purple-900 mb-1">
+                          Nombre del videojuego *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          placeholder="Ej. El Jardín de la Calma"
+                          value={gameForm.title}
+                          onChange={(e) => setGameForm({ ...gameForm, title: e.target.value })}
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-pink-200 text-xs outline-none focus:border-pink-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-extrabold text-purple-900 mb-1">
+                          Área Terapéutica *
+                        </label>
+                        <select
+                          value={gameForm.areaId}
+                          onChange={(e) => setGameForm({ ...gameForm, areaId: e.target.value })}
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-pink-200 text-xs outline-none bg-white"
+                        >
+                          {areas.map((a) => (
+                            <option key={a.id} value={a.id}>
+                              {a.icon} {a.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-extrabold text-purple-900 mb-1">
+                          Edades recomendadas (puedes marcar varias)
+                        </label>
+                        <div className="flex flex-wrap gap-1.5">
+                          {ages.map((ag) => {
+                            const checked = gameForm.ages.includes(ag.label);
+                            return (
+                              <button
+                                type="button"
+                                key={ag.id}
+                                onClick={() => {
+                                  const next = checked
+                                    ? gameForm.ages.filter((x) => x !== ag.label)
+                                    : [...gameForm.ages, ag.label];
+                                  setGameForm({ ...gameForm, ages: next });
+                                }}
+                                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${
+                                  checked
+                                    ? 'bg-pink-500 text-white border-pink-500'
+                                    : 'bg-pink-50 text-purple-900 border-pink-200'
+                                }`}
+                              >
+                                {ag.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="grid sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-xs font-extrabold text-purple-900 mb-1">
+                            Motivo de consulta
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="Ej. Ansiedad escolar"
+                            value={gameForm.motive}
+                            onChange={(e) => setGameForm({ ...gameForm, motive: e.target.value })}
+                            className="w-full px-3 py-2 rounded-xl border border-pink-200 text-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-extrabold text-purple-900 mb-1">
+                            Habilidades que trabaja
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="Ej. Autoestima, calma"
+                            value={gameForm.skills}
+                            onChange={(e) => setGameForm({ ...gameForm, skills: e.target.value })}
+                            className="w-full px-3 py-2 rounded-xl border border-pink-200 text-xs"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-extrabold text-purple-900 mb-1">
+                          Objetivo terapéutico *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          placeholder="¿Qué logra el paciente con este juego?"
+                          value={gameForm.objective}
+                          onChange={(e) => setGameForm({ ...gameForm, objective: e.target.value })}
+                          className="w-full px-3.5 py-2 rounded-xl border border-pink-200 text-xs"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-extrabold text-purple-900 mb-1">
+                          Descripción breve
+                        </label>
+                        <textarea
+                          rows={2}
+                          placeholder="Describe la dinámica del videojuego..."
+                          value={gameForm.description}
+                          onChange={(e) =>
+                            setGameForm({ ...gameForm, description: e.target.value })
+                          }
+                          className="w-full px-3.5 py-2 rounded-xl border border-pink-200 text-xs"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-extrabold text-purple-900 mb-1">
+                          Instrucciones clínicas para la psicóloga
+                        </label>
+                        <textarea
+                          rows={2}
+                          placeholder="Sugerencias de intervención en sesión..."
+                          value={gameForm.instructions}
+                          onChange={(e) =>
+                            setGameForm({ ...gameForm, instructions: e.target.value })
+                          }
+                          className="w-full px-3.5 py-2 rounded-xl border border-pink-200 text-xs"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-extrabold text-purple-900 mb-1">
+                          Enlace externo del videojuego (Genially, Wordwall, WebGL, etc.) *
+                        </label>
+                        <input
+                          type="url"
+                          required
+                          placeholder="https://view.genial.ly/..."
+                          value={gameForm.externalUrl}
+                          onChange={(e) =>
+                            setGameForm({ ...gameForm, externalUrl: e.target.value })
+                          }
+                          className="w-full px-3.5 py-2 rounded-xl border border-pink-200 text-xs font-mono"
+                        />
+                      </div>
+
+                      <div className="grid sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-xs font-extrabold text-purple-900 mb-1">
+                            Estilo de Portada Pastel
+                          </label>
+                          <select
+                            value={gameForm.coverPreset}
+                            onChange={(e) =>
+                              setGameForm({ ...gameForm, coverPreset: e.target.value })
+                            }
+                            className="w-full px-3 py-2 rounded-xl border border-pink-200 text-xs bg-white"
+                          >
+                            {COVER_PRESETS.map((p) => (
+                              <option key={p.id} value={p.id}>
+                                {p.emoji} {p.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-xs font-extrabold text-purple-900 mb-1">
+                            O URL de Imagen Personalizada
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="https://... (opcional)"
+                            value={gameForm.coverUrl}
+                            onChange={(e) =>
+                              setGameForm({ ...gameForm, coverUrl: e.target.value })
+                            }
+                            className="w-full px-3 py-2 rounded-xl border border-pink-200 text-xs"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-4 pt-1">
+                        <label className="flex items-center gap-2 text-xs font-bold text-purple-900 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={gameForm.isNew}
+                            onChange={(e) =>
+                              setGameForm({ ...gameForm, isNew: e.target.checked })
+                            }
+                          />
+                          Destacar como "NUEVO" ✨
+                        </label>
+                        <label className="flex items-center gap-2 text-xs font-bold text-purple-900 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={gameForm.isActive}
+                            onChange={(e) =>
+                              setGameForm({ ...gameForm, isActive: e.target.checked })
+                            }
+                          />
+                          Activo en biblioteca
+                        </label>
+                      </div>
+
+                      <div className="flex gap-2 pt-2">
+                        <button
+                          type="submit"
+                          className="flex-1 py-3 rounded-2xl font-black text-xs bg-gradient-to-r from-pink-500 to-purple-600 text-white shadow-md hover:opacity-95"
+                        >
+                          {editingGame
+                            ? 'Guardar Cambios en Tiempo Real'
+                            : 'Publicar en Biblioteca Centralizada ✨'}
+                        </button>
+                        {editingGame && (
+                          <button
+                            type="button"
+                            onClick={() => setEditingGame(null)}
+                            className="px-4 py-3 rounded-2xl font-bold text-xs bg-slate-100 text-slate-700"
+                          >
+                            Cancelar
+                          </button>
+                        )}
+                      </div>
+                    </form>
+
+                    {/* Listado de Videojuegos Administrables */}
+                    <div className="lg:col-span-7 space-y-3">
+                      <h3 className="text-base font-black text-purple-950">
+                        Catálogo Centralizado Actual ({games.length} videojuegos)
+                      </h3>
+                      <div className="space-y-3">
+                        {games.map((g) => {
+                          const area = areas.find((a) => a.id === g.areaId);
+                          return (
+                            <div
+                              key={g.id}
+                              className={`bg-white rounded-2xl p-4 border-2 flex flex-wrap items-center justify-between gap-3 shadow-sm ${
+                                g.isActive === false
+                                  ? 'border-slate-200 opacity-60'
+                                  : 'border-pink-100'
+                              }`}
+                            >
+                              <div className="space-y-1 max-w-md">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="font-extrabold text-sm text-purple-950">
+                                    {g.title}
+                                  </span>
+                                  {g.isNew && (
+                                    <span className="text-[10px] font-black bg-pink-100 text-pink-700 px-2 py-0.5 rounded-full">
+                                      NUEVO
+                                    </span>
+                                  )}
+                                  {g.isActive === false && (
+                                    <span className="text-[10px] font-black bg-slate-200 text-slate-700 px-2 py-0.5 rounded-full">
+                                      DESACTIVADO
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="text-xs text-purple-700 font-semibold">
+                                  {area?.icon} {area?.name} · {(g.ages || []).join(', ')}
+                                </p>
+                                <p className="text-[11px] text-slate-500 truncate">
+                                  🔗 {g.externalUrl}
+                                </p>
+                              </div>
+
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  onClick={() => handleEditGameStart(g)}
+                                  title="Editar"
+                                  className="p-2 rounded-xl bg-purple-100 hover:bg-purple-200 text-purple-900"
+                                >
+                                  <Edit3 className="w-4 h-4" />
+                                </button>
+                                <button
+                                  onClick={() => handleToggleGameActive(g)}
+                                  title={g.isActive === false ? 'Activar' : 'Desactivar temporalmente'}
+                                  className="p-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900"
+                                >
+                                  {g.isActive === false ? (
+                                    <Eye className="w-4 h-4" />
+                                  ) : (
+                                    <EyeOff className="w-4 h-4" />
+                                  )}
+                                </button>
+                                <button
+                                  onClick={() => handleDeleteGame(g.id)}
+                                  title="Eliminar"
+                                  className="p-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-800"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* TAB 2: CATEGORÍAS TERAPÉUTICAS ILIMITADAS */}
+                {adminTab === 'areas' && (
+                  <div className="grid lg:grid-cols-12 gap-6">
+                    <form
+                      onSubmit={handleSaveArea}
+                      className="lg:col-span-4 bg-white rounded-3xl p-6 border-2 border-pink-200 space-y-4 h-fit"
+                    >
+                      <h3 className="font-black text-purple-950 text-base">
+                        {editingAreaId ? 'Editar Categoría' : 'Crear Nueva Área Terapéutica'}
+                      </h3>
+                      <div>
+                        <label className="block text-xs font-bold mb-1">Nombre del área *</label>
+                        <input
+                          type="text"
+                          required
+                          placeholder="Ej. Neurodivergencia y TEA"
+                          value={newAreaForm.name}
+                          onChange={(e) => setNewAreaForm({ ...newAreaForm, name: e.target.value })}
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-pink-200 text-xs"
+                        />
+                      </div>
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-xs font-bold mb-1">Ícono Emoji</label>
+                          <input
+                            type="text"
+                            value={newAreaForm.icon}
+                            onChange={(e) => setNewAreaForm({ ...newAreaForm, icon: e.target.value })}
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-pink-200 text-sm text-center"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-bold mb-1">Color Pastel</label>
+                          <input
+                            type="color"
+                            value={newAreaForm.color}
+                            onChange={(e) => setNewAreaForm({ ...newAreaForm, color: e.target.value })}
+                            className="w-full h-10 rounded-xl border border-pink-200 cursor-pointer"
+                          />
+                        </div>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold mb-1">Descripción clínica</label>
+                        <textarea
+                          rows={2}
+                          placeholder="Breve explicación del enfoque terapéutico..."
+                          value={newAreaForm.description}
+                          onChange={(e) =>
+                            setNewAreaForm({ ...newAreaForm, description: e.target.value })
+                          }
+                          className="w-full px-3.5 py-2 rounded-xl border border-pink-200 text-xs"
+                        />
+                      </div>
+                      <button
+                        type="submit"
+                        className="w-full py-3 rounded-2xl font-black text-xs bg-purple-900 text-white"
+                      >
+                        Guardar Categoría ✨
+                      </button>
+                    </form>
+
+                    <div className="lg:col-span-8 grid sm:grid-cols-2 gap-3">
+                      {areas.map((a) => (
+                        <div
+                          key={a.id}
+                          style={{ backgroundColor: a.color }}
+                          className="p-4 rounded-2xl border-2 border-white shadow-sm flex items-start justify-between gap-2"
+                        >
+                          <div>
+                            <div className="font-black text-sm text-purple-950">
+                              {a.icon} {a.name}
+                            </div>
+                            <p className="text-[11px] text-purple-900/80 mt-1">{a.description}</p>
+                          </div>
+                          <button
+                            onClick={() => {
+                              setEditingAreaId(a.id);
+                              setNewAreaForm({
+                                name: a.name,
+                                icon: a.icon,
+                                color: a.color,
+                                description: a.description
+                              });
+                            }}
+                            className="p-1.5 rounded-lg bg-white/80 hover:bg-white text-purple-950"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* TAB 3: FILTROS DE EDADES */}
+                {adminTab === 'ages' && (
+                  <div className="max-w-xl bg-white rounded-3xl p-6 border-2 border-pink-200 space-y-5">
+                    <h3 className="font-black text-purple-950 text-base">
+                      Gestión de Rangos de Edad 🎂
+                    </h3>
+                    <form onSubmit={handleAddAgeFilter} className="flex gap-2">
+                      <input
+                        type="text"
+                        required
+                        placeholder="Ej. 3 a 5 años o Primera Infancia"
+                        value={newAgeLabel}
+                        onChange={(e) => setNewAgeLabel(e.target.value)}
+                        className="flex-1 px-4 py-2.5 rounded-xl border border-pink-200 text-xs"
+                      />
+                      <button
+                        type="submit"
+                        className="px-5 py-2.5 rounded-xl bg-pink-500 text-white font-extrabold text-xs"
+                      >
+                        + Agregar Edad
+                      </button>
+                    </form>
+
+                    <div className="flex flex-wrap gap-2">
+                      {ages.map((ag) => (
+                        <span
+                          key={ag.id}
+                          className="px-4 py-2 rounded-2xl bg-sky-50 border border-sky-200 text-sky-950 font-extrabold text-xs"
+                        >
+                          🎂 {ag.label}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* TAB 4: SUSCRIPTORAS Y CONTROL DE PAGOS */}
+                {adminTab === 'subscribers' && (
+                  <div className="bg-white rounded-3xl p-6 border-2 border-pink-200 shadow-md overflow-x-auto">
+                    <h3 className="font-black text-purple-950 text-base mb-4">
+                      Psicólogas Registradas y Estado de Suscripción 👩‍⚕️💳
+                    </h3>
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead>
+                        <tr className="border-b-2 border-pink-100 text-purple-950">
+                          <th className="py-3 px-2">Psicóloga</th>
+                          <th className="py-3 px-2">Correo</th>
+                          <th className="py-3 px-2">Estado</th>
+                          <th className="py-3 px-2">Último Pago / Próximo Cobro</th>
+                          <th className="py-3 px-2">Control de Acceso</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-pink-50">
+                        {subscribers.map((s) => (
+                          <tr key={s.id}>
+                            <td className="py-3 px-2 font-extrabold text-purple-950">{s.name}</td>
+                            <td className="py-3 px-2 text-slate-600">{s.email}</td>
+                            <td className="py-3 px-2">
+                              <span
+                                className={`px-2.5 py-1 rounded-full font-extrabold text-[11px] ${
+                                  s.status === 'active'
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : 'bg-rose-100 text-rose-800'
+                                }`}
+                              >
+                                {s.status === 'active' ? 'Activa' : 'Vencida / Restringida'}
+                              </span>
+                            </td>
+                            <td className="py-3 px-2 text-slate-600">
+                              <div>{s.lastPaymentStatus}</div>
+                              <div className="text-[11px] text-purple-700">
+                                Próx: {s.nextBilling}
+                              </div>
+                            </td>
+                            <td className="py-3 px-2">
+                              <button
+                                onClick={() => handleToggleSubscriberStatus(s)}
+                                className={`px-3 py-1.5 rounded-xl font-extrabold text-[11px] ${
+                                  s.status === 'active'
+                                    ? 'bg-rose-100 text-rose-800 hover:bg-rose-200'
+                                    : 'bg-emerald-600 text-white hover:bg-emerald-700'
+                                }`}
+                              >
+                                {s.status === 'active'
+                                  ? 'Simular Vencimiento / Suspender'
+                                  : 'Activar Suscripción'}
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
+                {/* TAB 5: CONFIGURACIÓN DE ENLACE DE PAGO, PRECIO Y NOVEDADES */}
+                {adminTab === 'settings' && (
+                  <form
+                    onSubmit={handleSaveSettings}
+                    className="max-w-3xl bg-white rounded-3xl p-6 sm:p-8 border-2 border-pink-200 shadow-md space-y-6"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-pink-100 pb-4">
+                      <div>
+                        <h3 className="font-black text-purple-950 text-xl flex items-center gap-2">
+                          <CreditCard className="w-6 h-6 text-pink-600" />
+                          Configuración de Enlace de Pago y Suscripción Mensual 💳
+                        </h3>
+                        <p className="text-xs text-slate-600 mt-1">
+                          Este enlace se conectará automáticamente al registro de nuevas
+                          psicólogas y a la renovación de suscripciones vencidas.
+                        </p>
+                      </div>
+
+                      {/* Indicador visual de estado del enlace de pago */}
+                      <span
+                        className={`px-3.5 py-1.5 rounded-full text-xs font-black flex items-center gap-1.5 ${
+                          platformSettings.subscriptionPaymentUrl &&
+                          platformSettings.subscriptionPaymentUrl.startsWith('http')
+                            ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                            : 'bg-amber-100 text-amber-800 border border-amber-300'
+                        }`}
+                      >
+                        {platformSettings.subscriptionPaymentUrl &&
+                        platformSettings.subscriptionPaymentUrl.startsWith('http')
+                          ? '● Enlace de Pago Activo'
+                          : '● Falta Configurar URL'}
+                      </span>
+                    </div>
+
+                    {/* Campo Principal: Enlace de Pago de Suscripción */}
+                    <div className="bg-gradient-to-br from-pink-50/80 via-purple-50/60 to-sky-50/80 p-5 rounded-2xl border-2 border-pink-200 space-y-3">
+                      <label className="block text-xs font-black text-purple-950">
+                        🔗 Enlace de Pago de Suscripción (Stripe Payment Link / Checkout URL / MercadoPago) *
+                      </label>
+                      <input
+                        type="url"
+                        required
+                        placeholder="https://buy.stripe.com/tu-enlace-de-suscripcion"
+                        value={platformSettings.subscriptionPaymentUrl || ''}
+                        onChange={(e) =>
+                          setPlatformSettings({
+                            ...platformSettings,
+                            subscriptionPaymentUrl: e.target.value
+                          })
+                        }
+                        className="w-full px-4 py-3 rounded-xl border-2 border-pink-300 focus:border-purple-600 outline-none text-xs sm:text-sm font-mono bg-white"
+                      />
+
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard?.writeText(
+                              platformSettings.subscriptionPaymentUrl || ''
+                            );
+                            showToast('Enlace de pago copiado al portapapeles 💳');
+                          }}
+                          className="px-3.5 py-2 rounded-xl bg-white hover:bg-pink-100 text-purple-950 border border-pink-200 text-xs font-extrabold flex items-center gap-1.5 transition"
+                        >
+                          <Copy className="w-3.5 h-3.5 text-pink-600" /> Copiar Enlace de Pago
+                        </button>
+
+                        {platformSettings.subscriptionPaymentUrl && (
+                          <a
+                            href={platformSettings.subscriptionPaymentUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-3.5 py-2 rounded-xl bg-purple-900 hover:bg-purple-800 text-white text-xs font-extrabold flex items-center gap-1.5 transition"
+                          >
+                            Probar Enlace en Nueva Pestaña <ExternalLink className="w-3.5 h-3.5" />
+                          </a>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Parámetros de Cobro Recurrente */}
+                    <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                      <div>
+                        <label className="block text-xs font-extrabold text-purple-900 mb-1">
+                          Precio Mensual
+                        </label>
+                        <input
+                          type="number"
+                          required
+                          value={platformSettings.monthlyPrice}
+                          onChange={(e) =>
+                            setPlatformSettings({
+                              ...platformSettings,
+                              monthlyPrice: Number(e.target.value)
+                            })
+                          }
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-pink-200 text-sm font-bold"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-extrabold text-purple-900 mb-1">
+                          Moneda
+                        </label>
+                        <select
+                          value={platformSettings.currency}
+                          onChange={(e) =>
+                            setPlatformSettings({ ...platformSettings, currency: e.target.value })
+                          }
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-pink-200 text-sm font-bold bg-white"
+                        >
+                          <option value="MXN">MXN (Pesos Mexicanos)</option>
+                          <option value="USD">USD (Dólares)</option>
+                          <option value="EUR">EUR (Euros)</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-extrabold text-purple-900 mb-1">
+                          Ciclo de Cobro (Días)
+                        </label>
+                        <input
+                          type="number"
+                          min="1"
+                          value={platformSettings.billingCycleDays || 30}
+                          onChange={(e) =>
+                            setPlatformSettings({
+                              ...platformSettings,
+                              billingCycleDays: Number(e.target.value)
+                            })
+                          }
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-pink-200 text-sm font-bold"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-extrabold text-purple-900 mb-1">
+                          Nombre de Pasarela
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="Ej. Stripe / MercadoPago"
+                          value={platformSettings.paymentGatewayName || 'Stripe Suscripciones'}
+                          onChange={(e) =>
+                            setPlatformSettings({
+                              ...platformSettings,
+                              paymentGatewayName: e.target.value
+                            })
+                          }
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-pink-200 text-xs font-bold"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Estado de Verificación Automática / Webhook */}
+                    <div className="bg-emerald-50/80 border border-emerald-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+                      <div className="space-y-0.5">
+                        <p className="text-xs font-black text-emerald-950 flex items-center gap-1.5">
+                          <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                          Verificación Automática de Pagos (Webhook Activo)
+                        </p>
+                        <p className="text-[11px] text-emerald-800">
+                          Las cuentas permanecen restringidas hasta recibir la confirmación del pago
+                          recurrente y se suspenden automáticamente al vencer el periodo pagado.
+                        </p>
+                      </div>
+                      <label className="flex items-center gap-2 text-xs font-extrabold text-emerald-950 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={platformSettings.webhookVerificationEnabled !== false}
+                          onChange={(e) =>
+                            setPlatformSettings({
+                              ...platformSettings,
+                              webhookVerificationEnabled: e.target.checked
+                            })
+                          }
+                        />
+                        Activado
+                      </label>
+                    </div>
+
+                    {/* Enlace Público de Invitación y Aviso */}
+                    <div className="grid sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-extrabold text-purple-900 mb-1">
+                          Enlace Público de Invitación (/unirme)
+                        </label>
+                        <input
+                          type="url"
+                          value={platformSettings.publicInviteUrl}
+                          onChange={(e) =>
+                            setPlatformSettings({
+                              ...platformSettings,
+                              publicInviteUrl: e.target.value
+                            })
+                          }
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-pink-200 text-xs font-mono"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-extrabold text-purple-900 mb-1">
+                          Aviso de Novedades en el Consultorio
+                        </label>
+                        <input
+                          type="text"
+                          value={platformSettings.announcement}
+                          onChange={(e) =>
+                            setPlatformSettings({
+                              ...platformSettings,
+                              announcement: e.target.value
+                            })
+                          }
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-pink-200 text-xs"
+                        />
+                      </div>
+                    </div>
+
+                    <button
+                      type="submit"
+                      className="w-full sm:w-auto px-8 py-3.5 rounded-2xl font-black text-xs sm:text-sm bg-gradient-to-r from-pink-500 to-purple-600 text-white shadow-lg hover:opacity-95 transition"
+                    >
+                      Guardar Enlace de Pago y Configuración Global ✨
+                    </button>
+                  </form>
+                )}
+              </div>
+            )}
+          </>
+        )}
+      </main>
+
+      {/* ====================================================================
+          MODAL: FICHA INDIVIDUAL DEL VIDEOJUEGO TERAPÉUTICO
+         ==================================================================== */}
+      {selectedGameModal && (
+        <div className="fixed inset-0 z-50 bg-purple-950/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-[2rem] max-w-xl w-full border-4 border-pink-200 shadow-2xl overflow-hidden animate-fadeIn">
+            <div className="bg-gradient-to-r from-[#FFD6E8] via-[#E4D4F4] to-[#D4F1F9] px-6 py-4 flex items-center justify-between">
+              <span className="text-xs font-black text-purple-950 uppercase tracking-wider">
+                Ficha Clínica Terapik Game 🧸
+              </span>
+              <button
+                onClick={() => setSelectedGameModal(null)}
+                className="w-8 h-8 rounded-full bg-white/80 hover:bg-white flex items-center justify-center text-purple-950"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4 max-h-[80vh] overflow-y-auto">
+              <h2 className="text-2xl font-black text-purple-950">{selectedGameModal.title}</h2>
+
+              <div className="flex flex-wrap gap-2">
+                {(selectedGameModal.ages || []).map((age) => (
+                  <span
+                    key={age}
+                    className="text-xs font-extrabold bg-sky-100 text-sky-900 px-3 py-1 rounded-full"
+                  >
+                    🎂 {age}
+                  </span>
+                ))}
+                {selectedGameModal.motive && (
+                  <span className="text-xs font-extrabold bg-pink-100 text-pink-900 px-3 py-1 rounded-full">
+                    📋 {selectedGameModal.motive}
+                  </span>
+                )}
+              </div>
+
+              <div className="space-y-3 text-xs sm:text-sm">
+                <div className="bg-purple-50 p-3.5 rounded-2xl">
+                  <p className="font-extrabold text-purple-950 mb-1">🎯 Objetivo Terapéutico:</p>
+                  <p className="text-slate-700">{selectedGameModal.objective}</p>
+                </div>
+
+                <div>
+                  <p className="font-extrabold text-purple-950 mb-1">🌟 Habilidades que trabaja:</p>
+                  <p className="text-slate-700">{selectedGameModal.skills}</p>
+                </div>
+
+                <div>
+                  <p className="font-extrabold text-purple-950 mb-1">📖 Descripción:</p>
+                  <p className="text-slate-700">{selectedGameModal.description}</p>
+                </div>
+
+                <div className="bg-amber-50 border border-amber-200 p-3.5 rounded-2xl">
+                  <p className="font-extrabold text-amber-950 mb-1">
+                    👩‍⚕️ Instrucciones para la Psicóloga:
+                  </p>
+                  <p className="text-amber-900">{selectedGameModal.instructions}</p>
+                </div>
+              </div>
+
+              <div className="pt-3 flex flex-wrap gap-3">
+                <button
+                  onClick={() => {
+                    const g = selectedGameModal;
+                    setSelectedGameModal(null);
+                    setPlayingGameModal(g);
+                  }}
+                  className="flex-1 py-3.5 rounded-full font-black text-sm bg-gradient-to-r from-pink-500 to-purple-600 text-white shadow-lg flex items-center justify-center gap-2"
+                >
+                  <Play className="w-4 h-4 fill-white" /> Iniciar Videojuego Ahora
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ====================================================================
+          MODAL: VISOR INTERACTIVO DE SESIÓN / ENLACE EXTERNO
+         ==================================================================== */}
+      {playingGameModal && (
+        <div className="fixed inset-0 z-50 bg-purple-950/70 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="bg-white rounded-[2rem] max-w-3xl w-full border-4 border-pink-300 shadow-2xl overflow-hidden">
+            <div className="bg-gradient-to-r from-pink-500 to-purple-600 text-white px-6 py-3.5 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Gamepad2 className="w-5 h-5" />
+                <span className="font-black text-sm sm:text-base">{playingGameModal.title}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                {playingGameModal.externalUrl &&
+                  !playingGameModal.externalUrl.includes('terapikgame.com/play/') && (
+                    <a
+                      href={playingGameModal.externalUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-3 py-1.5 rounded-full bg-white text-purple-950 text-xs font-extrabold flex items-center gap-1"
+                    >
+                      Abrir en pestaña nueva <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  )}
+                <button
+                  onClick={() => setPlayingGameModal(null)}
+                  className="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Área interactiva de juego terapéutico para probar directamente en sesión */}
+            <InteractiveSessionMiniGame
+              game={playingGameModal}
+              onClose={() => setPlayingGameModal(null)}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* ====================================================================
+          FOOTER PASTEL
+         ==================================================================== */}
+      <footer className="bg-white border-t-2 border-pink-100 py-6 mt-12">
+        <div className="max-w-7xl mx-auto px-4 flex flex-wrap items-center justify-between gap-4 text-xs text-slate-600">
+          <div className="flex items-center gap-2 font-extrabold text-purple-950">
+            <span>🧸 TERAPIK GAME · Una plataforma de Terapik 🧠</span>
+          </div>
+          <div className="flex flex-wrap gap-4 font-bold">
+            <button onClick={() => setActiveView('faq')} className="hover:text-pink-600">
+              Preguntas Frecuentes
+            </button>
+            <button onClick={() => setActiveView('faq')} className="hover:text-pink-600">
+              Políticas de Privacidad
+            </button>
+            <button onClick={() => setActiveView('faq')} className="hover:text-pink-600">
+              Términos y Condiciones
+            </button>
+            <button onClick={() => setActiveView('resources')} className="hover:text-pink-600">
+              Contacto y Soporte
+            </button>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+}
+
+// ============================================================================
+// COMPONENTE AUXILIAR: MINI-EXPERIENCIA TERAPÉUTICA INTERACTIVA EN SESIÓN
+// ============================================================================
+function InteractiveSessionMiniGame({ game, onClose }) {
+  const [selectedEmotion, setSelectedEmotion] = useState(null);
+  const [intensity, setIntensity] = useState(3);
+  const [patientNote, setPatientNote] = useState('');
+
+  const emotions = [
+    { emoji: '😊', label: 'Alegría', color: 'bg-amber-100 border-amber-300', prompt: '¿Qué momento lindo hizo brillar esta nube hoy?' },
+    { emoji: '😢', label: 'Tristeza', color: 'bg-sky-100 border-sky-300', prompt: '¿Qué necesita tu corazón para sentirse acompañado?' },
+    { emoji: '😡', label: 'Enojo', color: 'bg-rose-100 border-rose-300', prompt: '¿En qué parte de tu cuerpo sientes este volcán?' },
+    { emoji: '😱', label: 'Miedo / Ansiedad', color: 'bg-purple-100 border-purple-300', prompt: '¿Qué pensamiento apareció y cómo podemos darle calma?' },
+    { emoji: '😌', label: 'Calma', color: 'bg-emerald-100 border-emerald-300', prompt: '¿Qué te ayuda a volver a este lugar tranquilo?' }
+  ];
+
+  const isCustomExternal =
+    game.externalUrl &&
+    game.externalUrl.startsWith('http') &&
+    !game.externalUrl.includes('terapikgame.com/play/');
+
+  return (
+    <div className="p-6 sm:p-8 bg-gradient-to-br from-[#FFFDF9] via-[#FFF0F7] to-[#F3E8FF] space-y-5">
+      {isCustomExternal && (
+        <div className="bg-sky-50 border-2 border-sky-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-black text-sky-950">
+              🔗 Enlace Externo Configurado por Administradora:
+            </p>
+            <p className="text-xs text-sky-800 break-all">{game.externalUrl}</p>
+          </div>
+          <a
+            href={game.externalUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-4 py-2 rounded-xl bg-sky-600 text-white font-extrabold text-xs flex items-center gap-1.5 shadow-sm"
+          >
+            Lanzar Actividad Externa <ExternalLink className="w-3.5 h-3.5" />
+          </a>
+        </div>
+      )}
+
+      <div className="text-center space-y-1">
+        <span className="text-xs font-extrabold uppercase tracking-wider text-pink-600">
+          Tablero Interactivo de Sesión Terapik 🧸
+        </span>
+        <h3 className="text-xl font-black text-purple-950">
+          ¿Cómo nos sentimos hoy al explorar «{game.title}»?
+        </h3>
+        <p className="text-xs text-slate-600">
+          Guía sugerida: {game.instructions}
+        </p>
+      </div>
+
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+        {emotions.map((em) => (
+          <button
+            key={em.label}
+            onClick={() => setSelectedEmotion(em)}
+            className={`p-3 rounded-2xl border-2 transition text-center ${
+              selectedEmotion?.label === em.label
+                ? `${em.color} scale-105 shadow-md`
+                : 'bg-white border-pink-100 hover:border-pink-300'
+            }`}
+          >
+            <div className="text-3xl mb-1">{em.emoji}</div>
+            <div className="text-xs font-extrabold text-purple-950">{em.label}</div>
+          </button>
+        ))}
+      </div>
+
+      {selectedEmotion && (
+        <div className="bg-white rounded-2xl p-4 border-2 border-pink-200 space-y-3">
+          <p className="text-sm font-extrabold text-purple-950">
+            {selectedEmotion.emoji} {selectedEmotion.prompt}
+          </p>
+          <div>
+            <label className="block text-xs font-bold text-slate-600 mb-1">
+              Termómetro de intensidad (1 al 5): <strong>Nivel {intensity}</strong>
+            </label>
+            <input
+              type="range"
+              min="1"
+              max="5"
+              value={intensity}
+              onChange={(e) => setIntensity(Number(e.target.value))}
+              className="w-full accent-pink-500"
+            />
+          </div>
+          <textarea
+            rows={2}
+            placeholder="Escribe aquí lo que descubrieron juntos en sesión..."
+            value={patientNote}
+            onChange={(e) => setPatientNote(e.target.value)}
+            className="w-full px-3 py-2 rounded-xl border border-pink-200 text-xs outline-none"
+          />
+        </div>
+      )}
+
+      <div className="flex justify-end">
+        <button
+          onClick={onClose}
+          className="px-6 py-2.5 rounded-full font-extrabold text-xs bg-purple-900 text-white"
+        >
+          Finalizar Actividad y Volver al Consultorio
+        </button>
+      </div>
+    </div>
+  );
+}
